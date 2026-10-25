@@ -6,6 +6,8 @@ import json
 import re
 
 LABELS = {
+ 'total_cents_sum':'多张发票价税合计（各张发票含税金额相加）',
+ 'amount_cents_sum':'多张收货单金额合计（各张验收单金额相加）',
  'company':'单位名称','currency':'币种','cutoff_date':'截至日期','period_start':'期间开始','period_end':'期间结束',
  'allocations':'付款分摊明细','payables':'应付账款明细','payments':'付款与退款记录','suppliers':'供应商名录',
  'allocations_net_cents':'分摊明细净付款','allocations_pay_cents':'分摊明细付款合计','allocations_refund_cents':'分摊明细退款合计',

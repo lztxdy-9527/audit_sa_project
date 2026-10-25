@@ -1,4 +1,12 @@
-# 最新入口：分组导航与功能关系（TASK-063）
+# 最新入口：动态工作版（2026-10-26）
+
+根目录双击“更新审计工作台.cmd”，按“资料投放”四份中文Excel及附件登记更新资料，运行后查看“工作台.html”。首次初始化、各中文目录用途和补证操作见[动态新手指南](DYNAMIC_WORKBENCH_GUIDE.md)；本轮开发与集中验证见[动态版交付记录](reviews/REVIEW_DYNAMIC_WORKBENCH_20261026.md)。这是合成资料上的动态更新，不是实际批次批准或审计终判。
+
+固定样本版保留在Git标签 `fixed-demo-20261025`，专项启动器收纳到 `examples/launchers`。下面保留此前固定样本各轮入口；其中本机证据未全部随Git发布。
+
+---
+
+# 分组导航与功能关系（TASK-063）
 
 GitHub下载使用者：可先解压打开 [`demo/audit-demo.zip`](../demo/audit-demo.zip)，不需要本机历史运行目录。重新运行时按 [README](../README.md) 先生成新的本地接收记录与配置。公开版范围和发布验证见 [发布说明](PUBLIC_RELEASE_NOTES.md)；以下本机证据路径按原记录保留，未全部纳入公开包。
 

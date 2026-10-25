@@ -251,6 +251,18 @@ def engagement_outcome(index_path):
     return status == "DIFFERENCE", {"population_controls": status}
 
 
+def rebase_gl_alias_links(text):
+    """A root page copied into gl/ needs its relative links shifted one level."""
+    from urllib.parse import urlsplit
+    def replace(match):
+        quote, href = match.group(1), match.group(2)
+        value = urlsplit(href)
+        if href and not value.scheme and not href.startswith(('/', '#')):
+            href = '../' + href
+        return 'href=' + quote + href + quote
+    return re.sub(r'\bhref\s*=\s*([\"\'])(.*?)\1', replace, text)
+
+
 def publish(step_dirs, out_dir, overall, financial_status, open_clues):
     site = step_dirs["site"]
     workbook = step_dirs["workbook"] / "证据链底稿.xlsx"
@@ -263,7 +275,7 @@ def publish(step_dirs, out_dir, overall, financial_status, open_clues):
     gl_dir = out_dir / "gl"
     gl_dir.mkdir()
     for path in sorted(site.glob("gl-*.html")):
-        shutil.copy2(path, gl_dir / path.name)
+        (gl_dir / path.name).write_text(rebase_gl_alias_links(path.read_text(encoding="utf-8")), encoding="utf-8")
     for name in ("gl_reconcile_report.json", "gl_reconcile_report.md"):
         source = step_dirs["gl_reconcile"] / name
         require(source.is_file(), "publish." + name)

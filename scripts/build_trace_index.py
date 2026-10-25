@@ -347,6 +347,32 @@ def finding_amount_rows(rule_id, amounts):
     return result
 
 
+def difference_voucher_refs(difference, vouchers, links):
+    """Resolve legacy aggregate labels from exact links, never split business IDs."""
+    voucher_id = difference.get("voucher_id")
+    aggregate_link = {("INVOICE", "total_cents_sum"): "AP_INVOICE",
+                      ("GOODS_RECEIPT", "amount_cents_sum"): "AP_GOODS_RECEIPT"}.get(
+                          (difference.get("voucher_type"), difference.get("field")))
+    aggregate_ids = [link["voucher_id"] for link in links
+                   if link.get("ledger_type") == "AP"
+                   and link.get("ledger_id") == difference.get("ledger_id")
+                   and aggregate_link is not None and link.get("link_type") == aggregate_link]
+    aggregate = (difference.get("classification") == "SUM_MISMATCH"
+                 and difference.get("ledger_type") == "AP"
+                 and len(aggregate_ids) > 1 and ", ".join(aggregate_ids) == voucher_id)
+    ids = aggregate_ids if aggregate else [voucher_id]
+    refs = []
+    for identifier in ids:
+        entry = vouchers.get(identifier) if type(identifier) is str else None
+        if (entry is None and type(identifier) is str) or (aggregate and entry["voucher_type"] != difference["voucher_type"]):
+            raise ReportError("content", "账证差异引用的凭证不存在或类型不符：%s" % identifier,
+                              field="voucher_report.differences.voucher_id=%s" % identifier)
+        refs.append({"voucher_type": entry["voucher_type"] if entry else None,
+                     "voucher_id": identifier, "status": "已取得" if entry else "未取得",
+                     "fields": entry["record"] if entry else {}})
+    return refs
+
+
 def build_cases(documents, vouchers, links, rows):
     cases = []
     fact = documents["fact_packet"]
@@ -376,11 +402,7 @@ def build_cases(documents, vouchers, links, rows):
             "image_placeholders": placeholders,
         })
     for difference in voucher_report.get("differences") or []:
-        voucher_id = difference.get("voucher_id")
-        entry = vouchers.get(voucher_id) if type(voucher_id) is str else None
-        if entry is None and type(voucher_id) is str:
-            raise ReportError("content", "账证差异引用的凭证不存在：%s" % voucher_id,
-                              field="voucher_report.differences.voucher_id=%s" % voucher_id)
+        difference_refs = difference_voucher_refs(difference, vouchers, links)
         cases.append({
             "source_group": "voucher_match",
             "kind": "VOUCHER_DIFFERENCE",
@@ -402,10 +424,7 @@ def build_cases(documents, vouchers, links, rows):
             "ledger_refs": [{"ledger_type": difference.get("ledger_type"),
                              "ledger_id": difference.get("ledger_id"),
                              "amount_cents": None}],
-            "voucher_refs": [{"voucher_type": entry["voucher_type"] if entry else None,
-                              "voucher_id": voucher_id,
-                              "status": "已取得" if entry else "未取得",
-                              "fields": entry["record"] if entry else {}}],
+            "voucher_refs": difference_refs,
             "source_refs": [],
             "image_placeholders": [{"label": "凭证影像", "note": IMAGE_NOTE}],
         })

@@ -4,7 +4,7 @@
 
 ## 先看成果：不用安装程序
 
-[下载中文离线展示包](demo/audit-demo.zip)，**先解压，再打开其中的 `index.html`**。包含71页中文网页、46项术语解释、20页Excel底稿和必要合成来源。
+[下载固定样本中文离线展示包](demo/audit-demo.zip)，**先解压，再打开其中的 `index.html`**。包含71页中文网页、46项术语解释、20页Excel底稿和必要合成来源。这份展示包保留固定样本；下方动态工作台需要在本机安装运行，才能随新增资料更新。
 
 工作台按 **了解资料 → 查看业务事项 → 按需查证 → 记录工作与复核** 分组。账簿、银行、期末核对是并行工具；原台账和口径指引可随时查询。页面中的“这些入口有什么关系？”解释具体关系。
 
@@ -17,25 +17,34 @@ GitHub不会直接运行仓库中的HTML文件；面试展示可使用解压后�
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -B -m pip install -r requirements-demo.txt
-.\.venv\Scripts\python.exe -B scripts/prepare_local_demo.py
-.\.venv\Scripts\python.exe -B scripts/run_all.py --config config/run_all_local_practice.json --check-only
+.\.venv\Scripts\python.exe -B scripts/update_audit_workbench.py --init --no-open
 ```
 
-然后双击 **一键审计实务.cmd** 或 **一键对账.cmd**，或者运行：
+然后双击根目录唯一日常入口 **更新审计工作台.cmd**，或者运行：
 
 ```powershell
-.\.venv\Scripts\python.exe -B scripts/run_all.py --config config/run_all_local_practice.json --no-open
+.\.venv\Scripts\python.exe -B scripts/update_audit_workbench.py --no-open
 ```
 
-源示例配置与小型合成输入已随仓库提供。原接收清单绑定原电脑路径，所以首次使用必须运行准备步骤，在本机另建接收清单和 `config/run_all_local_practice.json`；一键入口会自动执行该步骤，旧清单不改写。
+首次初始化生成可编辑的中文合成模板，日常更新读取模板当前内容，生成新的收件记录、核对结果及网页；不要求本人维护技术材料清单。原版保留在Git标签 `fixed-demo-20261025`，其专项启动器集中到 `examples/launchers`。
 
-正常勾稽对照可先运行 `scripts/prepare_local_demo.py --variant normal`，再使用生成的 `config/run_all_local_normal.json`。即使勾稽一致，仍会展示R02待核查线索。
+## 新资料放哪里
 
-运行后查看 `outputs/latest.html`。该目录属于本机生成物，不随Git提交；未运行时可先看上面的离线展示包。
+项目根目录 **资料投放** 是进料口，各文件夹用途如下：
 
-默认退出 **1** 表示报告已完整生成，但存在差异、待补记或待处理事项；**2** 表示非法输入或技术失败。`--allow-differences`只允许完整差异报告退出0，不改变差异事实。状态与人工判断分别记录，不能把程序完成当财务或审计通过。
+- **01_采购付款台账/采购付款台账.xlsx**：应付、付款、退款、分摊和供应商资料。
+- **02_银行流水/银行流水.xlsx**：银行收付款及模板约定的核对资料。
+- **03_总账账套/总账账套.xlsx**：会计科目、凭证分录、明细账、总账及报表。
+- **04_补充审计证据/补充审计证据.xlsx**：合同、发票、验收、审批、回单及业务关联、期末检查和调节支持。
+- **05_原始附件**：附件登记引用的PDF、图片等文件；只关联和展示，不自动识别其内容。
 
-[一键运行与数据投放说明](docs/RUN_ALL_GUIDE.md) · [业务逻辑与面试讲述](docs/AUDIT_PRACTICE_AND_INTERVIEW_GUIDE.md)
+**保存模板 → 运行更新 → 打开根目录“工作台.html”**。金额按元输入、最多两位小数；编号和账号按文本保留。只增删改数据行，不改变表头、工作表或文件名，不使用公式。详见[动态工作台新手指南](docs/DYNAMIC_WORKBENCH_GUIDE.md)。
+
+程序列示本次资料变化并重新核对；新证据不会自动把旧人工意见改成“已复核”。格式错误时保留上次完整报告，并显示本次失败，不能把旧报告当作本次成功结果。日常资料及生成结果只留在本机，不随Git提交；公开仓库只提供合成示例。
+
+完整报告存在差异、待补记或待处理事项时，严格模式退出 **1**；**2** 表示非法输入或技术失败。程序完成不等于财务或审计通过。未运行时仍可使用上方固定样本离线展示包，展示包不会随本机资料自行更新。
+
+[动态工作台新手指南](docs/DYNAMIC_WORKBENCH_GUIDE.md) · [固定样本与技术运行说明](docs/RUN_ALL_GUIDE.md) · [业务逻辑与面试讲述](docs/AUDIT_PRACTICE_AND_INTERVIEW_GUIDE.md)
 
 ## 主要能力
 
@@ -67,10 +76,12 @@ py -3 -m venv .venv
 
 ## 文档
 
+- [动态工作台新手指南与中文资料目录](docs/DYNAMIC_WORKBENCH_GUIDE.md)
+- [贡献者与AI使用说明](CONTRIBUTORS.md)
 - [实务与面试演示指南](docs/AUDIT_PRACTICE_AND_INTERVIEW_GUIDE.md)
 - [银行余额调节及支持材料格式](docs/BANK_RECONCILIATION_PRACTICE.md)
 - [一键运行与数据投放](docs/RUN_ALL_GUIDE.md)
 - [最终回归入口与验证证据](docs/FINAL_ACCEPTANCE_ENTRY.md)
 - [技术结构说明](docs/PROJECT_EXPLAINER.html)
 
-此为AI辅助开发的求职作品。应诚实区分个人业务设计、架构与验证工作以及AI协助的代码实现，不把固定合成样本验证表述成生产审计系统认证。
+此为AI辅助开发的求职作品。[lztxdy-9527](https://github.com/lztxdy-9527) 负责需求、业务方向与人类决策；OpenAI Codex协助设计、实现、文档和验证。详细分工及GitHub Contributors统计规则见[贡献说明](CONTRIBUTORS.md)。不把合成样本验证表述成生产审计系统认证。
