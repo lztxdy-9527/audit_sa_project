@@ -1,0 +1,59 @@
+{
+  "goods_receipts": [
+    {
+      "amount_cents": 500000,
+      "ap_id": "AP01",
+      "contract_ref": "CTR-V19-0001",
+      "evidence_refs": [
+        "SYNTHETIC-GR061-RECORDED",
+        "SYNTHETIC-AP01-EXPLICIT-LINK"
+      ],
+      "receipt_date": "2026-09-09",
+      "receipt_id": "GR061-RECORDED",
+      "supplier_id": "S001"
+    },
+    {
+      "amount_cents": 180000,
+      "ap_id": null,
+      "contract_ref": "SYNTHETIC-CTR-061-02",
+      "evidence_refs": [
+        "SYNTHETIC-GR061-UNLINKED"
+      ],
+      "receipt_date": "2026-09-29",
+      "receipt_id": "GR061-UNLINKED",
+      "supplier_id": "S002"
+    }
+  ],
+  "note": "两例都是新建合成补充材料：一例已在提供台账关联AP01，一例未关联；不补写原账、不填人类判断，待审计人员核实期间归属。",
+  "subsequent_payments": [
+    {
+      "amount_cents": 500000,
+      "ap_id": "AP01",
+      "contract_ref": "CTR-V19-0001",
+      "evidence_refs": [
+        "SYNTHETIC-SP061-RECORDED"
+      ],
+      "payment_date": "2026-10-05",
+      "payment_id": "SP061-RECORDED",
+      "receipt_refs": [
+        "GR061-RECORDED"
+      ],
+      "supplier_id": "S001"
+    },
+    {
+      "amount_cents": 180000,
+      "ap_id": null,
+      "contract_ref": "SYNTHETIC-CTR-061-02",
+      "evidence_refs": [
+        "SYNTHETIC-SP061-UNLINKED"
+      ],
+      "payment_date": "2026-10-08",
+      "payment_id": "SP061-UNLINKED",
+      "receipt_refs": [
+        "GR061-UNLINKED"
+      ],
+      "supplier_id": "S002"
+    }
+  ],
+  "version": "period-end-input-1.0"
+}

@@ -1,0 +1,33 @@
+{
+  "fixture_label": "PROTOCOL_TEST_FIXTURE_ONLY",
+  "human_values": {
+    "event_id": "2",
+    "actor_id": "1",
+    "declaration_note": "1",
+    "decided_at_raw": "2026-10-16",
+    "assessment": "通过",
+    "reason": "无明显不一致且合规"
+  },
+  "provenance": {
+    "source": "explicit human reply in Architect review of TASK-036-R1",
+    "question_item_id": "[\"request_user_input_async\",\"call_a5b0b28a9b314dcc90d26907e8b7c764\",0]",
+    "question_raw": "TASK-037 的多记录历史测试需要第二个由人类提供的测试 event_id。是否提供原字符串“2”，其余五项沿首份夹具（actor_id=1、declaration_note=1、decided_at_raw=2026-10-16、assessment=通过、reason=无明显不一致且合规）？仅作合成测试，无批次批准效力；也可留待执行前提供，本次验收不受影响。",
+    "human_reply_raw": "提供 event_id=\"2\"，其余五项沿首份夹具",
+    "inherited_fixture": "data/reviews/task034_gpt_20261016_115103/human_initial_judgment_fixture.json",
+    "inherited_fixture_sha256": "81521ff0219f2201d63a5abd55e3ca9351a67e9dc7dee80e6ba509cb6e17f560",
+    "inherited_fields": ["actor_id", "declaration_note", "decided_at_raw", "assessment", "reason"],
+    "time_precision": "DATE_ONLY",
+    "time_or_timezone_inferred": false
+  },
+  "permitted_use": "TASK-037 synthetic namespace/history protocol tests only; event 1 and event 2 may form distinct registered human-event fixtures",
+  "permissions": {
+    "real_batch_approval": false,
+    "real_initial_judgment": false,
+    "workflow_release": false,
+    "ai_enabled": false,
+    "final_judgment": false,
+    "identity_authentication": false,
+    "true_data": false,
+    "audit_conclusion": false
+  }
+}

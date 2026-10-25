@@ -134,37 +134,65 @@ def load_input(input_root: Path) -> dict:
 def load_ledger(normalized_path: Path, input_root: Path) -> dict:
     if not normalized_path.is_file():
         raise MatchUsageError("账务 normalized.json 不存在：%s" % normalized_path)
-    normalized = read_json(normalized_path)
+    normalized_raw = normalized_path.read_bytes()
+    normalized = json.loads(normalized_raw)
     source = normalized.get("source") or {}
-    batch_dir = ROOT / "data/batches/task027r1_run_04/batch_normal"
+    started_path = normalized_path.parent / "started.json"
+    artifacts_path = normalized_path.parent / "artifacts.json"
+    if not started_path.is_file() or not artifacts_path.is_file():
+        raise MatchUsageError("账务缺少同轮 started.json/artifacts.json，不允许回退其他批次")
+    started_raw = started_path.read_bytes()
+    started = json.loads(started_raw)
+    artifacts_raw = artifacts_path.read_bytes()
+    artifacts = json.loads(artifacts_raw)
+    batch_relative = started.get("source_batch_relative")
+    if type(batch_relative) is not str or not batch_relative:
+        raise MatchUsageError("账务 started.json 缺少 source_batch_relative")
+    batch_dir = ROOT / batch_relative
+    for component in (*reversed(batch_dir.parents), batch_dir):
+        info = component.lstat()
+        if component.is_symlink() or getattr(info, "st_file_attributes", 0) & 0x400:
+            raise MatchUsageError("账务源批次路径不得含重解析点")
+    batch_dir = batch_dir.resolve()
+    try:
+        batch_dir.relative_to((ROOT / "data/batches").resolve())
+    except ValueError:
+        raise MatchUsageError("账务源批次必须在 data/batches 内")
+    if batch_relative != rel(batch_dir):
+        raise MatchUsageError("账务源批次必须使用规范项目相对路径")
     workbook = batch_dir / "source/input.xlsx"
     if not workbook.is_file():
         raise MatchUsageError("批次工作簿不存在：%s" % workbook)
+    manifest = read_json(batch_dir / "batch_manifest.json")
+    batch_id = manifest.get("batch_id")
+    if (type(batch_id) is not str or not batch_id
+            or manifest.get("mode") != "DEVELOPMENT_ONLY"
+            or manifest.get("batch_status") != "DEV_GATE1_PACKET_READY"):
+        raise MatchUsageError("账务源批次并非已核验的开发态合成接收批次")
     workbook_sha = sha_bytes(workbook.read_bytes())
-    if source.get("input_sha256") != workbook_sha:
+    manifest_hashes = manifest.get("hashes") or {}
+    if (source.get("input_sha256") != workbook_sha
+            or manifest_hashes.get("source_before_copy") != workbook_sha
+            or manifest_hashes.get("snapshot_after_check") != workbook_sha):
         raise MatchUsageError("账务 normalized 的 source.input_sha256 与本批次工作簿不一致")
+    source_path = source.get("input_path")
+    if (type(source_path) is not str or not Path(source_path).is_absolute()
+            or Path(source_path).resolve() != workbook.resolve()):
+        raise MatchUsageError("账务 normalized 源原路径与本轮接收快照不一致")
     if normalized.get("mode") != "DEVELOPMENT_TEST_ONLY":
         raise MatchUsageError("账务 normalized 必须为 DEVELOPMENT_TEST_ONLY")
-    started = {}
-    started_path = normalized_path.parent / "started.json"
-    if started_path.is_file():
-        started = read_json(started_path)
-        if started.get("batch_id") != EXPECTED_BATCH:
-            raise MatchUsageError("账务 started.json 的 batch_id 与本批次不一致")
-        if started.get("source_batch_relative") != rel(batch_dir):
-            raise MatchUsageError("账务 started.json 的 source_batch_relative 与本批次不一致")
-        binding_input = ((started.get("bindings") or {}).get("run_binding") or {}).get("input") or {}
-        if binding_input.get("file_sha256") != workbook_sha:
-            raise MatchUsageError("账务 bindings.run_binding.input 与本批次工作簿不一致")
-    artifacts = {}
-    artifacts_path = normalized_path.parent / "artifacts.json"
-    if artifacts_path.is_file():
-        artifacts = read_json(artifacts_path)
-        normalized_sha = sha_bytes(normalized_path.read_bytes())
-        if artifacts.get("normalized_file_sha256") != normalized_sha:
-            raise MatchUsageError("账务 artifacts 的 normalized_file_sha256 不一致")
-        if artifacts.get("batch_id") != EXPECTED_BATCH:
-            raise MatchUsageError("账务 artifacts 的 batch_id 与本批次不一致")
+    if started.get("batch_id") != batch_id or artifacts.get("batch_id") != batch_id:
+        raise MatchUsageError("账务 started/artifacts 的 batch_id 与接收清单不一致")
+    run_binding = (started.get("bindings") or {}).get("run_binding") or {}
+    if (run_binding.get("input") or {}).get("file_sha256") != workbook_sha:
+        raise MatchUsageError("账务 bindings.run_binding.input 与本批次工作簿不一致")
+    if (artifacts.get("normalized_file_sha256") != sha_bytes(normalized_raw)
+            or artifacts.get("normalized_payload_sha256") != sha_bytes(canon(normalized))
+            or artifacts.get("started_file_sha256") != sha_bytes(started_raw)
+            or artifacts.get("run_binding_sha256") != sha_bytes(canon(run_binding))):
+        raise MatchUsageError("账务 artifacts 的本轮 normalized/started/run_binding 身份不一致")
+    if read_json(input_root / "input_manifest.json").get("batch_id") != batch_id:
+        raise MatchUsageError("证据输入 manifest.batch_id 与本轮账务批次不一致")
     tables = normalized["tables"]
 
     def rows(name):
@@ -180,10 +208,13 @@ def load_ledger(normalized_path: Path, input_root: Path) -> dict:
     for row in payments.values():
         if not in_period(row.get("payment_date")):
             raise MatchUsageError("账务付款/退款日期不在期间内：%s" % row.get("payment_id"))
-    return {"normalized_identity": identity(normalized_path),
-            "started_identity": identity(started_path) if started_path.is_file() else None,
-            "artifacts_identity": identity(artifacts_path) if artifacts_path.is_file() else None,
-            "batch_relative": rel(batch_dir), "batch_id": EXPECTED_BATCH,
+    return {"normalized_identity": {"relative": rel(normalized_path), "byte_size": len(normalized_raw),
+                                    "sha256": sha_bytes(normalized_raw)},
+            "started_identity": {"relative": rel(started_path), "byte_size": len(started_raw),
+                                 "sha256": sha_bytes(started_raw)},
+            "artifacts_identity": {"relative": rel(artifacts_path), "byte_size": len(artifacts_raw),
+                                   "sha256": sha_bytes(artifacts_raw)},
+            "batch_relative": rel(batch_dir), "batch_id": batch_id,
             "workbook_sha256": workbook_sha,
             "payables": payables, "payments": payments, "allocations": allocations,
             "suppliers": suppliers}

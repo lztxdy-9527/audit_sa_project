@@ -5,7 +5,7 @@
 命令行：
     python -B scripts/build_trace_index.py --run-root <已完成的演示运行根> --out-dir <新证据根>
 
-只读合并一次已完成演示的既有报告（R02 线索 / 账证差异与缺失 / 账实差异与未达），生成
+只读合并一次已完成演示的既有报告（R01—R04 线索 / 账证差异与缺失 / 账实差异与未达），生成
 `trace_index.json`（cases / ledger / vouchers / source_rows / meta，供 TASK-049/050 读取）与
 `trace_index_source.json`（输入身份与命令）。**数值只复制不重算**，**引用必须闭合**，
 同一账务对象跨报告出现时合并为一条 case 的多个证据块，不重复计数。
@@ -22,9 +22,19 @@ import math
 import sys
 from pathlib import Path
 
+try:
+    from audit_worklist import build_audit_worklist
+    from audit_engagement import build_engagement
+    from audit_supplementary_inputs import load_supplementary
+    from audit_review_records import inspect_review
+except ModuleNotFoundError:
+    from scripts.audit_worklist import build_audit_worklist
+    from scripts.audit_engagement import build_engagement
+    from scripts.audit_supplementary_inputs import load_supplementary
+    from scripts.audit_review_records import inspect_review
+
 ROOT = Path(__file__).resolve().parents[1]
 TEST_ROOT = ROOT / "data/runtime_initial_judgment_recording_tests"
-LEDGER_NORMALIZED = ROOT / "data/runtime/task042_dsh_01/normal.load/normalized.json"
 BATCH_DIR = ROOT / "data/batches/task027r1_run_04/batch_normal"
 SOURCE_WORKBOOK = BATCH_DIR / "source/input.xlsx"
 INDEX_VERSION = "TASK-048-trace-index-1.2"
@@ -96,7 +106,7 @@ def load_inputs(run_root: Path, batch_dir: Path) -> dict:
                      / "rec_0001" / "judgment_result.json"),
         "record_manifest": (ROOT / "data/human_initial_judgment_records" / name / "bound"
                             / "rec_0001" / "manifest.json"),
-        "normalized": LEDGER_NORMALIZED,
+        "normalized": ROOT / "data/runtime" / name / "normal.load" / "normalized.json",
         "batch_manifest": batch_dir / "batch_manifest.json",
         "source_workbook": source_workbook,
     }
@@ -106,17 +116,50 @@ def load_inputs(run_root: Path, batch_dir: Path) -> dict:
                           field=missing[0])
     documents = {label: read_json(path) for label, path in files.items()
                  if label != "source_workbook"}
+    summary_batch = documents["demo_summary"].get("batch") or {}
+    declared_batch = summary_batch.get("source_batch_relative")
+    if not isinstance(declared_batch, str) or not declared_batch:
+        raise ReportError("content", "演示摘要缺少实际源批次路径",
+                          field="demo_summary.batch.source_batch_relative")
+    if (ROOT / declared_batch).resolve() != batch_dir.resolve():
+        raise ReportError("content", "--batch-dir 与演示实际选定批次不一致；拒绝串用原始行",
+                          field="demo_summary.batch.source_batch_relative")
+    source_binding = documents["demo_summary"].get("ledger_sources")
+    if source_binding is not None:
+        if type(source_binding) is not dict:
+            raise ReportError("content", "摘要账务来源必须是对象",
+                              field="demo_summary.ledger_sources")
+        if source_binding.get("normalized_relative") != rel(files["normalized"]):
+            raise ReportError("content", "摘要账务来源不属于本轮标准化材料",
+                              field="demo_summary.ledger_sources.normalized_relative")
+        actual_normalized = ident(files["normalized"])
+        expected_normalized = source_binding.get("normalized_file") or {}
+        if type(expected_normalized) is not dict:
+            raise ReportError("content", "摘要标准化 FILE 身份必须是对象",
+                              field="demo_summary.ledger_sources.normalized_file")
+        if (expected_normalized.get("byte_size") != actual_normalized["byte_size"]
+                or expected_normalized.get("file_sha256") != actual_normalized["sha256"]):
+            raise ReportError("content", "本轮标准化材料与演示摘要的长度/FILE 身份不一致",
+                              field="demo_summary.ledger_sources.normalized_file")
     manifest = documents["batch_manifest"]
+    if summary_batch.get("batch_id") != manifest.get("batch_id"):
+        raise ReportError("content", "演示批次 ID 与接收清单不一致",
+                          field="demo_summary.batch.batch_id")
     expected = ((manifest.get("hashes") or {}).get("source_before_copy")
                 or (manifest.get("hashes") or {}).get("source_after_copy"))
-    actual = sha_bytes(source_workbook.read_bytes())
+    source_raw = source_workbook.read_bytes()
+    actual = sha_bytes(source_raw)
     if type(expected) is not str or expected != actual:
         raise ReportError("content",
                           "source_drift：源工作簿哈希与批次接收身份不一致，拒绝生成",
                           field="source_drift")
+    normalized_source = (documents["normalized"].get("source") or {}).get("input_sha256")
+    if normalized_source != actual:
+        raise ReportError("content", "本轮标准化材料的工作簿 FILE 与选定接收批次不一致",
+                          field="normalized.source.input_sha256")
     documents["source_identity"] = {
         "relative": rel(source_workbook),
-        "byte_size": source_workbook.stat().st_size,
+        "byte_size": len(source_raw),
         "sha256": actual,
         "source_drift": {"status": "OK", "expected_sha256": expected,
                          "actual_sha256": actual},
@@ -216,7 +259,9 @@ def finding_refs(finding, vouchers, links, rows):
     for ap_id in [related.get("payable_id")] if related.get("payable_id") else []:
         payable = next((row for row in rows["payables"] if row.get("ap_id") == ap_id), None)
         if payable is None:
-            raise ReportError("content", "R02 线索引用的应付不存在：%s" % ap_id,
+            if finding.get("rule_id") == "R03":
+                continue  # 该规则的观察事实就是缺失关联，不补造 AP 账务行。
+            raise ReportError("content", "规则线索引用的应付不存在：%s" % ap_id,
                               field="finding.related_ids.payable_id=%s" % ap_id)
         ledger_refs.append({"ledger_type": "AP", "ledger_id": ap_id,
                             "amount_cents": payable.get("payable_amount_cents")})
@@ -224,7 +269,7 @@ def finding_refs(finding, vouchers, links, rows):
         payment = next((row for row in rows["payments"] if row.get("payment_id") == payment_id),
                        None)
         if payment is None:
-            raise ReportError("content", "R02 线索引用的付款不存在：%s" % payment_id,
+            raise ReportError("content", "规则线索引用的付款不存在：%s" % payment_id,
                               field="finding.related_ids.payment_ids=%s" % payment_id)
         ledger_refs.append({"ledger_type": "PAYMENT", "ledger_id": payment_id,
                             "amount_cents": payment.get("amount_cents")})
@@ -232,10 +277,18 @@ def finding_refs(finding, vouchers, links, rows):
         refund = next((row for row in rows["payments"] if row.get("payment_id") == refund_id),
                       None)
         if refund is None:
-            raise ReportError("content", "R02 线索引用的退款不存在：%s" % refund_id,
+            raise ReportError("content", "规则线索引用的退款不存在：%s" % refund_id,
                               field="finding.related_ids.refund_ids=%s" % refund_id)
         ledger_refs.append({"ledger_type": "REFUND", "ledger_id": refund_id,
                             "amount_cents": refund.get("amount_cents")})
+    for allocation_id in related.get("allocation_ids") or []:
+        allocation = next((row for row in rows["allocations"]
+                           if row.get("allocation_id") == allocation_id), None)
+        if allocation is None:
+            raise ReportError("content", "规则线索引用的分摊不存在：%s" % allocation_id,
+                              field="finding.related_ids.allocation_ids=%s" % allocation_id)
+        ledger_refs.append({"ledger_type": "ALLOCATION", "ledger_id": allocation_id,
+                            "amount_cents": allocation.get("allocated_amount_cents")})
     ledger_ids = {(item["ledger_type"], item["ledger_id"]) for item in ledger_refs}
     voucher_ids = []
     for link in links:
@@ -261,13 +314,37 @@ def finding_refs(finding, vouchers, links, rows):
             source_refs.append(ref)
     for key in ("allocations", "payments", "refunds"):
         for entry in context.get(key) or []:
-            for field in ("allocated_amount", "amount"):
-                ref = source_ref_from_cell(entry, field)
-                if ref:
-                    source_refs.append(ref)
+            entries = ([entry.get("refund"), entry.get("refund_allocation")]
+                       if key == "refunds" else [entry])
+            for context_entry in entries:
+                if not isinstance(context_entry, dict):
+                    continue
+                for field in ("allocated_amount", "amount"):
+                    ref = source_ref_from_cell(context_entry, field)
+                    if ref and ref not in source_refs:
+                        source_refs.append(ref)
     placeholders = [{"label": "发票影像", "note": IMAGE_NOTE},
                     {"label": "银行回单影像", "note": IMAGE_NOTE}]
     return ledger_refs, voucher_refs, source_refs, placeholders, amounts
+
+
+def finding_amount_rows(rule_id, amounts):
+    labels = {"payable_amount": "应付金额", "paid_total": "已结算付款分摊合计",
+              "refund_total": "有效退款分摊合计", "overpayment": "净付款超额",
+              "allocated_amount": "本条付款分摊金额", "paid_amount": "已结算原付款分摊额",
+              "refunded_amount": "有效退款分摊额", "net_amount": "本条分摊净额",
+              "net_total": "本足额付款组的分摊净额合计" if rule_id == "R01"
+              else "该应付单的净付款分摊合计"}
+    result = []
+    for key, value in amounts.items():
+        if key == "net_per_payment" and isinstance(value, dict):
+            for payment_id, amount in value.items():
+                result.append({"label": "原付款 %s 的分摊净额" % payment_id,
+                               "cents": amount, "cny": money(amount)})
+        else:
+            result.append({"label": labels.get(key, key), "cents": value,
+                           "cny": money(value)})
+    return result
 
 
 def build_cases(documents, vouchers, links, rows):
@@ -281,19 +358,16 @@ def build_cases(documents, vouchers, links, rows):
         cases.append({
             "source_group": "fact_packet",
             "kind": "RULE_FINDING",
-            "title": "R02 超额付款线索：净付款超过应付 %s，待核查"
-                     % money(amounts.get("overpayment")),
+            "rule_id": finding.get("rule_id"), "rule_name": finding.get("rule_name"),
+            "title": ("R02 超额付款线索：净付款超过应付 %s，待核查"
+                      % money(amounts.get("overpayment")) if finding.get("rule_id") == "R02"
+                      else "%s %s，待核查" % (finding.get("rule_id"), finding.get("rule_name"))),
             "severity": "yellow",
-            "amounts": [{"label": "应付金额", "cents": amounts.get("payable_amount"),
-                         "cny": money(amounts.get("payable_amount"))},
-                        {"label": "已付合计", "cents": amounts.get("paid_total"),
-                         "cny": money(amounts.get("paid_total"))},
-                        {"label": "退款合计", "cents": amounts.get("refund_total"),
-                         "cny": money(amounts.get("refund_total"))},
-                        {"label": "净付款", "cents": amounts.get("net_total"),
-                         "cny": money(amounts.get("net_total"))},
-                        {"label": "超额", "cents": amounts.get("overpayment"),
-                         "cny": money(amounts.get("overpayment"))}],
+            "amounts": finding_amount_rows(finding.get("rule_id"), amounts),
+            "missing_relation": ({"payable_id": (finding.get("related_ids") or {}).get("payable_id"),
+                                  "missing_kind_code": (finding.get("related_ids") or {}).get("missing_kind_code"),
+                                  "observed_context": (finding.get("context") or {}).get("payable")}
+                                 if finding.get("rule_id") == "R03" else None),
             "evidence_blocks": [{"source": "fact_packet",
                                  "finding_id": finding.get("finding_id")}],
             "ledger_refs": ledger_refs,
@@ -559,17 +633,32 @@ def load_gl(gl_root: Path, gl_report_path: Path, index: dict) -> dict:
         if not path.is_file():
             raise ReportError("content", "GL 文件缺失：%s" % name,
                               field="gl.%s" % name)
-        documents[name] = read_json(path)
-        files.append(ident(path))
+        raw = path.read_bytes()
+        documents[name] = json.loads(raw)
+        files.append({"relative": rel(path), "byte_size": len(raw), "sha256": sha_bytes(raw)})
+    for optional in ("bank_reconciliation_support.json", "account_roles.json", "bank_outstanding_opening.json"):
+        optional_path = gl_root / optional
+        if optional_path.is_file():
+            optional_raw = optional_path.read_bytes()
+            documents[optional] = json.loads(optional_raw)
+            files.append({"relative": rel(optional_path), "byte_size": len(optional_raw),
+                          "sha256": sha_bytes(optional_raw)})
     manifest = ident(gl_root / "gl_manifest.json")
-    report = read_json(gl_report_path)
+    report_raw = gl_report_path.read_bytes()
+    report = json.loads(report_raw)
+    report_identity = {"relative": rel(gl_report_path), "byte_size": len(report_raw),
+                       "sha256": sha_bytes(report_raw)}
     checks = report.get("checks") or []
     summary = report.get("summary") or {}
     cases = index.get("cases") or []
+    known_ledger_refs = {(item.get("ledger_type"), item.get("ledger_id"))
+                         for item in index.get("ledger") or []}
     entries = []
     for entry in documents["journal_entries.json"].get("entries") or []:
         item = dict(entry)
         ledger_ref = GL_ENTRY_LINKS.get(entry.get("entry_id"))
+        if ledger_ref not in known_ledger_refs:
+            ledger_ref = None  # 演示映射不能为另一个选定批次补造 AP/PAYMENT 引用。
         item["ledger_refs"] = ([{"ledger_type": ledger_ref[0],
                                  "ledger_id": ledger_ref[1]}] if ledger_ref else [])
         case_refs = []
@@ -590,22 +679,26 @@ def load_gl(gl_root: Path, gl_report_path: Path, index: dict) -> dict:
         "balance_sheet": documents["balance_sheet.json"],
         "bank_statement": documents["bank_statement.json"],
         "bank_journal": documents["bank_journal.json"],
+        "bank_reconciliation_support": documents.get("bank_reconciliation_support.json"),
         "attachment_index": documents["attachment_index.json"],
         "checks": checks,
+        "account_roles": report.get("account_roles"),
+        "payables_analysis": report.get("payables_analysis"),
         "summary": {"six": summary.get("six"), "overall": summary.get("overall"),
                     "notes": summary.get("notes") or []},
         "unperformed": report.get("unperformed") or [],
         "period": report.get("period"),
         "batch_id": report.get("batch_id"),
         "source": {"files": files, "manifest": manifest,
-                   "report": ident(gl_report_path)},
+                   "report": report_identity},
         "note": "只读复制 GL 包与核对报告；数字不重算；无时间戳/随机数。",
     }
     return gl
 
 
 def build(run_root: Path, out_dir: Path, batch_dir: Path = BATCH_DIR,
-          gl_root: Path = None, gl_report: Path = None) -> int:
+          gl_root: Path = None, gl_report: Path = None,
+          supplementary_root: Path = None, review_records=None) -> int:
     loaded = load_inputs(run_root, batch_dir)
     documents = loaded["documents"]
     name = loaded["name"]
@@ -684,6 +777,71 @@ def build(run_root: Path, out_dir: Path, batch_dir: Path = BATCH_DIR,
         meta["gl"] = {"present": True,
                       "checks": len(index["gl"].get("checks") or []),
                       "overall": (index["gl"].get("summary") or {}).get("overall")}
+    worklist_sources = {label: rel(path) for label, path in loaded["files"].items()}
+    worklist_sources["trace_index"] = rel(out_dir / "trace_index.json")
+    index["audit_worklist"] = build_audit_worklist(
+        index, documents["fact_packet"], documents["voucher_report"],
+        documents["reconcile_report"], sources=worklist_sources)
+    # Display labels in the demo summary are not canonical accounting codes.
+    accepted_scope = documents["batch_manifest"]["expected_scope"]
+    index["meta"]["entity_identity"] = {
+        "company": accepted_scope["company"], "currency": accepted_scope["currency"],
+        "period_start": accepted_scope["period_start"], "period_end": accepted_scope["period_end"],
+        "cutoff_date": accepted_scope["as_of_date"],
+    }
+    supplementary = load_supplementary(supplementary_root, batch_dir / "batch_manifest.json")
+    # Identity is about the materials, not the new run's generated paths/timestamps.
+    # Human review is supplemental work, never a rewrite of original initial judgment.
+    def material_identity(path):
+        raw = path.read_bytes()
+        return {"document": rel(path), "byte_size": len(raw), "sha256": sha_bytes(raw)}
+    engine_names = ("audit_engagement.py", "audit_period_end.py", "audit_review_records.py", "audit_supplementary_inputs.py")
+    material_binding = {
+        "version": "engagement-materials-1.0",
+        "runtime_materials": [material_identity(loaded["files"][key]) for key in
+                              ("fact_packet", "judgment", "record_manifest", "normalized", "batch_manifest", "source_workbook")],
+        "voucher_input_manifest": material_identity(voucher_data["input_root"] / "input_manifest.json"),
+        "voucher_report": material_identity(loaded["files"]["voucher_report"]),
+        "bank_report": material_identity(loaded["files"]["reconcile_report"]),
+        "gl": index.get("gl", {}).get("source"),
+        "supplementary": {k:v for k,v in supplementary.get("source_refs", {}).items()
+                          if k != "authorized_review_fixture"},
+        "engine_files": [material_identity(ROOT / "scripts" / n) for n in engine_names],
+    }
+    materials_fingerprint = sha_bytes(json.dumps(material_binding, ensure_ascii=False,
+                                  sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8"))
+    index["engagement_materials_fingerprint"] = materials_fingerprint
+    engagement = build_engagement(index, documents["normalized"], supplementary=supplementary)
+    allowed = [i["issue_id"] for i in engagement.get("issues", [])]
+    verified_reviews, review_sources, review_details = [], [], []
+    for record_path in review_records or []:
+        verified = inspect_review(record_path, expected_materials_fingerprint=materials_fingerprint,
+                                  allowed_issue_ids=allowed)
+        verified_reviews.append(verified["record"])
+        fixture = supplementary.get("authorized_review_fixture") or {}
+        fields = fixture.get("fields") or {}
+        synthetic = (fixture.get("agent_drafted") is True and fixture.get("synthetic_only") is True
+                     and bool(fields) and all(verified["record"].get(k) == v for k,v in fields.items()))
+        review_details.append({"submission": verified["record"],
+                               "registration": verified["registration"],
+                               "registered_at_utc": verified["registration"]["registered_at_utc"],
+                               "provenance": "USER_AUTHORIZED_AGENT_DRAFTED_SYNTHETIC_FIXTURE" if synthetic else "SUBMITTED_HUMAN_DECLARATION_NOT_AUTHENTICATED",
+                               "fixture_source": supplementary.get("source_refs", {}).get("authorized_review_fixture") if synthetic else None,
+                               "real_procedure_performed": False if synthetic else None})
+        review_sources.append({"record_path": rel(Path(record_path)), "status": verified["status"]})
+    if verified_reviews:
+        engagement = build_engagement(index, documents["normalized"], supplementary=supplementary,
+                                      reviews=verified_reviews)
+    if review_details:
+        engagement["reviews"]["records"] = review_details
+        engagement["reviews"]["synthetic_fixture_count"] = sum(r["real_procedure_performed"] is False for r in review_details)
+        engagement["reviews"]["note"] += " 技术登记与原文日期分列；Agent拟定的合成例外明确标记来源，不能视为实际程序。"
+    engagement["materials_fingerprint"] = materials_fingerprint
+    engagement["materials_binding"] = material_binding
+    engagement["supplementary_sources"] = supplementary.get("source_refs", {})
+    engagement["supplementary_manifest_identity"] = supplementary.get("manifest_identity")
+    engagement["review_sources"] = review_sources
+    index["engagement"] = engagement
     payload = json.dumps(index, ensure_ascii=False, indent=2,
                          sort_keys=True).encode("utf-8") + b"\n"
     out_dir.mkdir(parents=True, exist_ok=False)
@@ -697,8 +855,11 @@ def build(run_root: Path, out_dir: Path, batch_dir: Path = BATCH_DIR,
         "run_root": name,
         "command": {"argv": [GENERATOR, "--run-root", rel(run_root),
                              "--out-dir", "<out-dir>"]},
-        "gl_inputs": ([ident(gl_root / name) for name in GL_FILES]
-                      + [ident(gl_root / "gl_manifest.json"), ident(gl_report)]
+        "supplementary_inputs": supplementary.get("source_refs", {}),
+        "engagement_materials_fingerprint": materials_fingerprint,
+        "review_inputs": review_sources,
+        "gl_inputs": (list(index["gl"]["source"]["files"])
+                      + [index["gl"]["source"]["manifest"], index["gl"]["source"]["report"]]
                       if gl_root is not None and gl_report is not None else []),
         "inputs": [ident(loaded["files"][label]) for label in
                    ("demo_summary", "input_registry", "voucher_report",
@@ -723,11 +884,13 @@ def main(argv=None):
     parser.add_argument("--run-root", required=True)
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--batch-dir", default=str(BATCH_DIR),
-                        help="批次源目录（默认固定批次；仅测试漂移时指向副本）")
+                        help="演示实际选定的已接收合成批次，必须与 demo_summary 来源一致")
     parser.add_argument("--gl-root", default=None,
                         help="可选：GL v1 输入包（与 --gl-report 同时提供时生成 gl 节）")
     parser.add_argument("--gl-report", default=None,
                         help="可选：六类核对报告路径")
+    parser.add_argument("--supplementary-root", default=None)
+    parser.add_argument("--review-record", action="append", default=[])
     args = parser.parse_args(argv)
     run_root = Path(args.run_root)
     out_dir = Path(args.out_dir)
@@ -752,7 +915,12 @@ def main(argv=None):
         if not out_dir.name.startswith(("task048_", "task051_", "task052_",
                                         "task057_")):
             raise ReportError("usage", "--out-dir 目录名必须以 task048_、task051_、task052_ 或 task057_ 开头")
-        return build(run_root, out_dir, batch_dir, gl_root, gl_report)
+        return build(run_root, out_dir, batch_dir, gl_root, gl_report,
+                     Path(args.supplementary_root) if args.supplementary_root else None,
+                     [Path(x) for x in args.review_record])
+    except (ValueError, KeyError, TypeError, OSError) as exc:
+        print(json.dumps({"status": "ERROR", "kind": "content", "error": str(exc)}, ensure_ascii=False))
+        return 1
     except ReportError as exc:
         print(json.dumps({"status": "ERROR", "kind": exc.kind, "error": str(exc),
                           "field": exc.field}, ensure_ascii=False))

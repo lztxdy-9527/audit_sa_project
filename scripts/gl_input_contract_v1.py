@@ -8,7 +8,8 @@
 退出码：0 通过；1 内容不合法（输出 {code, field, expected, actual}）；2 参数/路径错误。
 校验：文件齐全与哈希、版本/期间/批次绑定、科目引用、金额整数分、借贷恰一非零、
 逐张与期间借贷相等、余额表两两相等与逐科目等式、总账/明细账与凭证一致、报表平衡与
-应付借方重分类、银行对账与日记账一致、附件存在且类型匹配。任一项不符即失败，不修复、不兜底。
+样本应付借方列报映射、银行两侧各自余额算术与账户期间一致、附件索引类型匹配。
+两侧时间差不在契约层拒绝，交由银行余额调节解释；索引相符不证明实际取得原件。
 """
 from __future__ import annotations
 
@@ -16,13 +17,22 @@ import argparse
 import hashlib
 import json
 import sys
+from datetime import date
 from pathlib import Path
+
+try:
+    from .gl_account_roles import AccountRoleError, LEGACY_ROLES, analyze_payables, resolve_account_roles
+    from .bank_balance_reconciliation import build_opening_followup
+except ImportError:
+    from gl_account_roles import AccountRoleError, LEGACY_ROLES, analyze_payables, resolve_account_roles
+    from bank_balance_reconciliation import build_opening_followup
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BATCH = ROOT / "data/batches/task027r1_run_04/batch_normal/batch_manifest.json"
 FILES = ("chart_of_accounts.json", "journal_entries.json", "trial_balance.json",
          "ledger_general.json", "ledger_subsidiary.json", "balance_sheet.json",
          "bank_statement.json", "bank_journal.json", "attachment_index.json")
+OPTIONAL_FILES = ("bank_reconciliation_support.json", "account_roles.json", "bank_outstanding_opening.json")
 ACCOUNT_TYPES = ("ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE")
 DIRECTIONS = ("DEBIT", "CREDIT")
 ATTACHMENT_TYPES = ("INVOICE", "CONTRACT", "GOODS_RECEIPT", "APPROVAL", "BANK_RECEIPT")
@@ -44,7 +54,10 @@ def is_int(value):
 
 def load_json(path: Path, field):
     try:
-        return json.loads(path.read_bytes())
+        value = json.loads(path.read_bytes())
+        if type(value) is not dict:
+            raise ContractError("GL-STRUCTURE", field, "顶层必须是JSON对象", "object", type(value).__name__)
+        return value
     except (ValueError, OSError) as exc:
         raise ContractError("GL-JSON", field, "JSON 不可解析：%s" % exc,
                             "合法 JSON", str(exc))
@@ -54,25 +67,48 @@ def check_manifest(gl_root, manifest, batch_path):
     if manifest.get("version") != "gl-1.0":
         raise ContractError("GL-VERSION", "gl_manifest.version",
                             "版本不受支持", "gl-1.0", manifest.get("version"))
-    period = manifest.get("period") or {}
+    period = manifest.get("period")
+    if type(period) is not dict:
+        raise ContractError("GL-PERIOD", "gl_manifest.period", "期间必须为对象")
     for key in ("period_start", "period_end", "cutoff_date"):
-        if not isinstance(period.get(key), str):
+        if type(period.get(key)) is not str:
             raise ContractError("GL-PERIOD", "gl_manifest.period.%s" % key, "期间字段缺失",
                                 "ISO 日期", period.get(key))
-    if not (period["period_start"] <= period["cutoff_date"] <= period["period_end"]):
+    try:
+        if any(date.fromisoformat(period[k]).isoformat() != period[k] for k in period):
+            raise ValueError("date")
+    except (ValueError, TypeError):
+        raise ContractError("GL-PERIOD", "gl_manifest.period", "日期必须为真实ISO日期")
+    if not (period["period_start"] <= period["cutoff_date"] == period["period_end"]):
         raise ContractError("GL-PERIOD", "gl_manifest.period", "截止日不在期间内",
                             "period_start ≤ cutoff ≤ period_end", period)
     batch = manifest.get("batch") or {}
-    if batch.get("batch_id") != "task027r1_run_04":
+    try:
+        batch_raw = batch_path.read_bytes()
+        actual_batch = json.loads(batch_raw)
+    except (OSError, ValueError) as exc:
+        raise ContractError("GL-JSON", "batch_manifest", "批次清单不可解析：%s" % exc)
+    if type(actual_batch) is not dict:
+        raise ContractError("GL-STRUCTURE", "batch_manifest", "批次清单顶层必须为对象")
+    actual_batch_id = actual_batch.get("batch_id")
+    if type(actual_batch_id) is not str or not actual_batch_id.strip():
+        raise ContractError("GL-BATCH", "batch_manifest.batch_id", "批次ID须为非空原字符串")
+    actual_batch_sha = hashlib.sha256(batch_raw).hexdigest()
+    accepted_ids = {actual_batch_id}
+    # Explicit legacy label, only for the exact original synthetic batch bytes.
+    if actual_batch_sha == "a1215a822254a414075ed13bea59d2922e27bce81cf05e2de3c164c933d8e5f1":
+        accepted_ids.add("task027r1_run_04")
+    if batch.get("batch_id") not in accepted_ids:
         raise ContractError("GL-BATCH", "gl_manifest.batch.batch_id", "批次不一致",
-                            "task027r1_run_04", batch.get("batch_id"))
-    actual_batch_sha = hashlib.sha256(batch_path.read_bytes()).hexdigest()
+                            actual_batch_id, batch.get("batch_id"))
     if batch.get("batch_manifest_sha256") != actual_batch_sha:
         raise ContractError("GL-BATCH", "gl_manifest.batch.batch_manifest_sha256",
                             "批次清单哈希不一致", actual_batch_sha,
                             batch.get("batch_manifest_sha256"))
     files = manifest.get("files") or {}
-    for name in FILES:
+    if type(files) is not dict:
+        raise ContractError("GL-STRUCTURE", "gl_manifest.files", "文件清单必须为对象")
+    for name in FILES + tuple(n for n in OPTIONAL_FILES if (gl_root / n).exists() or n in files):
         path = gl_root / name
         if not path.is_file():
             raise ContractError("GL-FILE-MISSING", "files.%s" % name, "文件缺失", "存在", "缺失")
@@ -289,7 +325,8 @@ def check_subsidiary(subsidiary, accounts, general):
                                 "明细期末≠总账期末", declared, bucket["closing"])
 
 
-def check_balance_sheet(sheet, accounts, trial):
+def check_balance_sheet(sheet, accounts, trial, roles=None, subsidiary=None):
+    roles = roles or LEGACY_ROLES
     assets = sheet.get("assets") or []
     liabilities = sheet.get("liabilities") or []
     equity = sheet.get("equity") or []
@@ -307,54 +344,86 @@ def check_balance_sheet(sheet, accounts, trial):
     if total_assets != total_other:
         raise ContractError("GL-BS-EQUATION", "balance_sheet",
                             "资产≠负债+权益", total_assets, total_other)
-    ap = trial.get("2202") or {}
+    ap = trial.get(roles["payables"]) or {}
     ap_signed = ap.get("closing_debit", 0) - ap.get("closing_credit", 0)
-    expected_ap = max(0, -ap_signed)
-    expected_prepaid = max(0, ap_signed)
+    analysis = analyze_payables(subsidiary, roles) if subsidiary is not None else None
+    expected_ap = analysis["credit_candidate_cents"] if analysis is not None else max(0, -ap_signed)
+    expected_prepaid = analysis["debit_candidate_cents"] if analysis is not None else max(0, ap_signed)
     actual_ap = next((item.get("amount_cents") for item in liabilities
                       if item.get("item") == "应付账款"), None)
     actual_prepaid = next((item.get("amount_cents") for item in assets
                            if item.get("item") == "预付账款"), None)
     if actual_ap != expected_ap or actual_prepaid != expected_prepaid:
         raise ContractError("GL-BS-RECLASS", "balance_sheet",
-                            "应付借方余额未正确重分类为预付",
+                            "合成样本列报映射与结算单元候选不一致；借方性质仍待人工复核",
                             {"应付": expected_ap, "预付": expected_prepaid},
                             {"应付": actual_ap, "预付": actual_prepaid})
+    by_item = {row.get("item"): row.get("amount_cents") for row in assets + liabilities + equity}
+    for item, role in (("货币资金", "bank"), ("存货", "inventory"), ("实收资本", "capital")):
+        row = trial[roles[role]]
+        value = row["closing_debit"] - row["closing_credit"]
+        expected = -value if role == "capital" else value
+        if by_item.get(item) != expected:
+            raise ContractError("GL-BS-ROLE-MAP", "balance_sheet." + item,
+                                "报表项目与已登记科目角色不一致", expected, by_item.get(item))
 
 
-def check_bank(statement, journal, attachments, journal_entries):
-    opening = statement.get("opening_balance_cents")
-    entries = statement.get("entries") or []
-    inflow = sum(item.get("amount_cents", 0) for item in entries
-                 if item.get("direction") == "IN")
-    outflow = sum(item.get("amount_cents", 0) for item in entries
-                  if item.get("direction") == "OUT")
-    computed = opening + inflow - outflow
-    if computed != statement.get("closing_balance_cents"):
-        raise ContractError("GL-BANK-END", "bank_statement.closing_balance_cents",
-                            "对账单期末≠期初+收入−支出", computed,
-                            statement.get("closing_balance_cents"))
-    bank_entries = journal.get("entries") or []
-    if bank_entries != entries:
-        raise ContractError("GL-BANK-JOURNAL", "bank_journal.entries",
-                            "日记账与对账单三笔不一致", entries, bank_entries)
-    if journal.get("opening_balance_cents") != opening \
-            or journal.get("closing_balance_cents") != statement.get("closing_balance_cents"):
-        raise ContractError("GL-BANK-JOURNAL", "bank_journal",
-                            "日记账期初/期末与对账单不符",
-                            [opening, statement.get("closing_balance_cents")],
-                            [journal.get("opening_balance_cents"),
-                             journal.get("closing_balance_cents")])
+def check_bank(statement, journal, attachments, journal_entries, roles=None):
+    roles = roles or LEGACY_ROLES
+    # Valid structure and each side's own roll-forward are input requirements.
+    # Equality across the two sources is an economic reconciliation result, not
+    # a prerequisite: normal timing differences must reach the reconciliation.
+    for label, document in (("bank_statement", statement), ("bank_journal", journal)):
+        if type(document.get("account")) is not str or not document["account"].strip():
+            raise ContractError("GL-BANK-ACCOUNT", label + ".account", "账户标识缺失")
+        if document.get("currency", "CNY") != "CNY":
+            raise ContractError("GL-BANK-CURRENCY", label + ".currency", "本版仅支持CNY")
+        for key in ("opening_balance_cents", "closing_balance_cents"):
+            if type(document.get(key)) is not int:
+                raise ContractError("GL-AMOUNT-TYPE", label + "." + key, "余额必须为整数分")
+        entries = document.get("entries")
+        if type(entries) is not list:
+            raise ContractError("GL-STRUCTURE", label + ".entries", "交易明细必须是数组")
+        for i, row in enumerate(entries):
+            field = label + ".entries[%d]" % i
+            if type(row) is not dict:
+                raise ContractError("GL-STRUCTURE", field, "交易必须是对象")
+            if type(row.get("amount_cents")) is not int or row["amount_cents"] <= 0:
+                raise ContractError("GL-AMOUNT-TYPE", field + ".amount_cents", "交易金额必须为正整数分")
+            if row.get("direction") not in ("IN", "OUT"):
+                raise ContractError("GL-BANK-DIRECTION", field + ".direction", "方向必须为IN或OUT")
+            if type(row.get("reference")) is not str or not row["reference"].strip():
+                raise ContractError("GL-BANK-REFERENCE", field + ".reference", "需原始流水标识")
+            raw_date = row.get("date")
+            try:
+                if type(raw_date) is not str or date.fromisoformat(raw_date).isoformat() != raw_date:
+                    raise ValueError("date")
+            except ValueError:
+                raise ContractError("GL-BANK-DATE", field + ".date", "日期必须为真实ISO日期")
+            period = document.get("period")
+            if type(period) is not dict:
+                raise ContractError("GL-PERIOD", label + ".period", "期间必须为对象")
+            if not (period.get("period_start", "") <= raw_date <= period.get("cutoff_date", "")):
+                raise ContractError("GL-BANK-DATE", field + ".date", "本期交易日期不在声明范围")
+        computed = document["opening_balance_cents"] + sum(
+            row["amount_cents"] * (1 if row["direction"] == "IN" else -1) for row in entries)
+        if computed != document["closing_balance_cents"]:
+            raise ContractError("GL-BANK-END", label + ".closing_balance_cents",
+                                "本侧期末≠期初+收入−支出", computed, document["closing_balance_cents"])
+    if statement["account"] != journal["account"] or statement.get("period") != journal.get("period"):
+        raise ContractError("GL-BANK-SCOPE", "bank_journal", "两侧账户及期间必须一致")
     index = {item.get("voucher_id"): item for item in attachments.get("attachments") or []}
-    required = {"记-001": {"INVOICE", "CONTRACT", "GOODS_RECEIPT"},
-                "记-002": {"APPROVAL", "BANK_RECEIPT"},
-                "记-003": {"APPROVAL", "BANK_RECEIPT"},
-                "记-004": {"BANK_RECEIPT"}}
-    journal_entries_by_id = {item.get("entry_id"): item for item in journal_entries}
-    for entry_id, types in required.items():
-        entry = journal_entries_by_id.get(entry_id)
-        if entry is None:
-            continue
+    for entry in journal_entries:
+        entry_id = entry.get("entry_id")
+        debit_accounts = {row.get("account") for row in entry.get("lines", []) if row.get("debit_cents", 0) > 0}
+        credit_accounts = {row.get("account") for row in entry.get("lines", []) if row.get("credit_cents", 0) > 0}
+        types = set()
+        if roles["inventory"] in debit_accounts:
+            types.update(("INVOICE", "CONTRACT", "GOODS_RECEIPT"))
+        if roles["bank"] in credit_accounts:
+            types.update(("APPROVAL", "BANK_RECEIPT"))
+        if roles["bank"] in debit_accounts:
+            types.add("BANK_RECEIPT")
         amount = sum(line.get("debit_cents", 0) for line in entry.get("lines") or [])
         seen = set()
         for voucher_id in entry.get("attachments") or []:
@@ -395,27 +464,44 @@ def main(argv=None):
             if document.get("version") != "gl-1.0":
                 raise ContractError("GL-VERSION", "files.%s.version" % name,
                                     "文件版本不受支持", "gl-1.0", document.get("version"))
+            if name not in ("chart_of_accounts.json", "attachment_index.json") and document.get("period") != manifest.get("period"):
+                raise ContractError("GL-PERIOD", "files.%s.period" % name, "文件期间与清单不一致")
         accounts = check_accounts(documents["chart_of_accounts.json"])
+        roles_document = load_json(gl_root / "account_roles.json", "account_roles") if (gl_root / "account_roles.json").is_file() else None
+        role_info = resolve_account_roles(documents["chart_of_accounts.json"], roles_document)
+        roles = role_info["roles"]
         vouchers = check_journal(documents["journal_entries.json"], accounts)
         trial = check_trial_balance(documents["trial_balance.json"], accounts)
         general = check_general(documents["ledger_general.json"], accounts, vouchers, trial)
         check_subsidiary(documents["ledger_subsidiary.json"], accounts, general)
-        check_balance_sheet(documents["balance_sheet.json"], accounts, trial)
+        check_balance_sheet(documents["balance_sheet.json"], accounts, trial, roles, documents["ledger_subsidiary.json"])
         check_bank(documents["bank_statement.json"], documents["bank_journal.json"],
                    documents["attachment_index.json"],
-                   documents["journal_entries.json"].get("entries") or [])
+                   documents["journal_entries.json"].get("entries") or [], roles)
+        opening = load_json(gl_root / "bank_outstanding_opening.json", "bank_outstanding_opening") if (gl_root / "bank_outstanding_opening.json").is_file() else None
+        opening_followup = build_opening_followup(documents["bank_statement.json"], documents["bank_journal.json"], opening)
+        if opening_followup["status"] == "INVALID":
+            raise ContractError("GL-OPENING-FOLLOWUP", "bank_outstanding_opening", "前期未达台账结构/绑定无效", "有效跨期跟进声明", opening_followup["exceptions"])
         print(json.dumps({"status": "PASS", "gl_root": str(gl_root),
-                          "version": manifest.get("version"),
+                          "version": manifest.get("version"), "account_roles": role_info,
                           "checks": ["files", "manifest_hashes", "accounts", "journal",
                                      "trial_balance", "ledger_general", "ledger_subsidiary",
                                      "balance_sheet", "bank", "attachments"]},
                          ensure_ascii=False))
         return 0
+    except AccountRoleError as exc:
+        print(json.dumps({"status": "ERROR", "code": "GL-ACCOUNT-ROLES", "field": exc.field,
+                          "error": str(exc)}, ensure_ascii=False))
+        return 1
     except ContractError as exc:
         payload = {"status": "ERROR", "code": exc.code, "field": exc.field,
                    "error": exc.message, "expected": exc.expected, "actual": exc.actual}
         print(json.dumps(payload, ensure_ascii=False, default=str))
         return 1 if exc.code != "GL-PATH" else 2
+    except (OSError, AttributeError, TypeError, KeyError, ValueError) as exc:
+        print(json.dumps({"status": "ERROR", "code": "GL-STRUCTURE",
+                          "field": "gl_input", "error": str(exc)}, ensure_ascii=False))
+        return 1
 
 
 if __name__ == "__main__":

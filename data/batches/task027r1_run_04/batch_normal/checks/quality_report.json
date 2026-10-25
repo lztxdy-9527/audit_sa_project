@@ -1,0 +1,191 @@
+{
+  "checker": {
+    "path": "scripts/check_demo_data.py",
+    "sha256": "a7e5eb6797f4635ade4fbbc4bcc5c00e561a03e04f6bd232cd66fc1dbfb2c2e8",
+    "purpose": "只做数据质量与结构核验，不实现 R01—R04"
+  },
+  "checked_at_utc": "2026-10-15T08:41:02+00:00",
+  "workbook": {
+    "path": "D:\\harness work\\audit_sa_project\\data\\batches\\task027r1_run_04\\batch_normal\\source\\input.xlsx",
+    "sha256": "8f6f2a989f3f3069e52ea495ebb6ce96a88e4c2537f9205f72491736c754a341",
+    "size_bytes": 7177
+  },
+  "structure": {
+    "sheets_found": [
+      "suppliers",
+      "payables",
+      "payments",
+      "allocations"
+    ],
+    "notes": [],
+    "sheet_headers": {
+      "suppliers": [
+        "supplier_id",
+        "supplier_name"
+      ],
+      "payables": [
+        "ap_id",
+        "ap_number",
+        "supplier_id",
+        "ap_date",
+        "payable_amount",
+        "currency"
+      ],
+      "payments": [
+        "payment_id",
+        "transaction_type",
+        "original_payment_id",
+        "payee_supplier_id",
+        "payment_date",
+        "amount",
+        "currency",
+        "settlement_status",
+        "bank_reference"
+      ],
+      "allocations": [
+        "allocation_id",
+        "payment_id",
+        "ap_id",
+        "allocated_amount",
+        "original_allocation_id"
+      ]
+    },
+    "sheet_field_mapping": {
+      "suppliers": {
+        "supplier_id": 1,
+        "supplier_name": 2
+      },
+      "payables": {
+        "ap_id": 1,
+        "ap_number": 2,
+        "supplier_id": 3,
+        "ap_date": 4,
+        "payable_amount": 5,
+        "currency": 6
+      },
+      "payments": {
+        "payment_id": 1,
+        "transaction_type": 2,
+        "original_payment_id": 3,
+        "payee_supplier_id": 4,
+        "payment_date": 5,
+        "amount": 6,
+        "currency": 7,
+        "settlement_status": 8,
+        "bank_reference": 9
+      },
+      "allocations": {
+        "allocation_id": 1,
+        "payment_id": 2,
+        "ap_id": 3,
+        "allocated_amount": 4,
+        "original_allocation_id": 5
+      }
+    }
+  },
+  "row_accounting": {
+    "suppliers": {
+      "source_rows": 2,
+      "accepted_rows": 2,
+      "blocked_rows": 0,
+      "blank_rows": 0,
+      "structural_block": false,
+      "note": "来源业务行数 = 接受行数 + 隔离行数；空白行单独计数，不算业务明细"
+    },
+    "payables": {
+      "source_rows": 1,
+      "accepted_rows": 1,
+      "blocked_rows": 0,
+      "blank_rows": 0,
+      "structural_block": false,
+      "note": "来源业务行数 = 接受行数 + 隔离行数；空白行单独计数，不算业务明细"
+    },
+    "payments": {
+      "source_rows": 3,
+      "accepted_rows": 3,
+      "blocked_rows": 0,
+      "blank_rows": 0,
+      "structural_block": false,
+      "note": "来源业务行数 = 接受行数 + 隔离行数；空白行单独计数，不算业务明细"
+    },
+    "allocations": {
+      "source_rows": 3,
+      "accepted_rows": 3,
+      "blocked_rows": 0,
+      "blank_rows": 0,
+      "structural_block": false,
+      "note": "来源业务行数 = 接受行数 + 隔离行数；空白行单独计数，不算业务明细"
+    }
+  },
+  "amount_summary": {
+    "known_valid_subtotals_cents": {
+      "payables_payable_amount": 500000,
+      "payments_amount": 1100000,
+      "allocations_allocated_amount": 1100000
+    },
+    "complete_totals_cents": {
+      "payables_payable_amount": 500000,
+      "payments_amount": 1100000,
+      "allocations_allocated_amount": 1100000
+    },
+    "complete_totals_note": "完整总额仅在对应金额列已映射且该列没有任何不可用单元格时给出，否则为 null。",
+    "unusable_amount_cells": {
+      "total": 0,
+      "by_reason": {},
+      "sources": [],
+      "note": "同一单元格只计一次；覆盖空值、无法解析、超两位小数、公式与非正金额。"
+    },
+    "unmapped_amount_columns": [],
+    "payments_by_type_and_status": {
+      "PAY/SETTLED": {
+        "count": 2,
+        "known_valid_amount_cents": 1000000,
+        "complete_amount_cents": 1000000,
+        "unusable_amount_cells": 0
+      },
+      "REFUND/SETTLED": {
+        "count": 1,
+        "known_valid_amount_cents": 100000,
+        "complete_amount_cents": 100000,
+        "unusable_amount_cells": 0
+      }
+    }
+  },
+  "reconciliation": {
+    "status": "ASSESSED",
+    "diagnostic_known_valid_subtotals_cents": {
+      "settled_pay_total": 1000000,
+      "settled_refund_total": 100000,
+      "settled_pay_allocation_total": 1000000,
+      "settled_refund_allocation_total": 100000,
+      "known_payable_link_net": 900000,
+      "missing_payable_link_net": 0,
+      "missing_payable_link_detail": {
+        "empty_ap_id": 0,
+        "ap_id_not_in_ledger": 0
+      }
+    },
+    "complete_totals_cents": {
+      "master_net": 900000,
+      "known_payable_link_net": 900000,
+      "missing_payable_link_net": 0
+    },
+    "known_plus_missing_equals_master": true,
+    "payable_total_cents": 500000,
+    "allocation_total_cents": 1100000,
+    "note": "主表与分摊是两种观察粒度，不加总；应付总额按唯一 ap_id 汇总，不要求等于付款总额。存在不可用金额单元格或缺失金额列时，完整金额为 null、勾稽为 NOT_ASSESSED，不得按零补齐，也不得宣称全表勾稽通过。"
+  },
+  "issues": [],
+  "issue_counts_by_code": {},
+  "result": "pass",
+  "limits": [
+    "本检查器只做结构与数据质量核验，不实现 R01—R04，不输出任何规则命中计数或审计等级。",
+    "质量检查通过只代表数据可进入后续处理，不代表不存在业务线索，也不代表审计结论正确。",
+    "空或未知 ap_id、收款对象与应付供应商不同，是允许保留的业务线索状态，不构成本检查的失败项。",
+    "列名第一版逐字匹配：表头多余空格不被自动清理，未映射字段一律形成结构问题。",
+    "标识保真：非空文本标识原样保留（不去空格、不改写）；布尔、数值、日期以及 Excel 错误单元格（cell.data_type = e，如 #N/A、#REF!）都不得当作合格标识；判断依据是单元格类型，不按内容黑名单匹配。",
+    "日期第一版只接受原生日期、午夜原生日期时间与 YYYY-MM-DD 文本；带显式时间的文本一律报告，不截取。",
+    "批次存在任何问题时，完整金额与勾稽统一为 NOT_ASSESSED（null），只给出明确命名的“已知有效小计”，不按零补齐。",
+    "结论基于本次实际落盘的 Excel 原值与类型，未验证真实 ERP 导出、真实银行证据或性能。"
+  ]
+}

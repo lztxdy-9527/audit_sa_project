@@ -20,7 +20,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST_ROOT = ROOT / "data/runtime_initial_judgment_recording_tests"
-VERSION = "TASK-056-gl-reconcile-1.1"
+VERSION = "TASK061-gl-reconcile-2.1"
+try:
+    from bank_balance_reconciliation import reconcile_balances
+except ImportError:
+    from scripts.bank_balance_reconciliation import reconcile_balances
+try:
+    from gl_account_roles import LEGACY_ROLES, analyze_payables, resolve_account_roles
+except ImportError:
+    from scripts.gl_account_roles import LEGACY_ROLES, analyze_payables, resolve_account_roles
 CHECK_TITLES = {
     "journal_balance": "凭证平衡",
     "trial_balance": "试算平衡",
@@ -49,6 +57,8 @@ def load_gl(gl_root: Path):
              "ledger_general.json", "ledger_subsidiary.json", "balance_sheet.json",
              "bank_statement.json", "bank_journal.json", "attachment_index.json",
              "gl_manifest.json")
+    optional = ("bank_reconciliation_support.json", "account_roles.json", "bank_outstanding_opening.json")
+    names += tuple(name for name in optional if (gl_root / name).is_file())
     documents = {}
     inputs = []
     for name in names:
@@ -58,9 +68,22 @@ def load_gl(gl_root: Path):
         raw = path.read_bytes()
         try:
             documents[name] = json.loads(raw)
+            if type(documents[name]) is not dict:
+                raise ValueError("top-level must be an object")
         except ValueError as exc:
             raise ValueError("GL 文件不可解析：%s（%s）" % (name, exc))
         inputs.append({"name": name, "byte_size": len(raw), "sha256": sha_bytes(raw)})
+    declared = documents["gl_manifest.json"].get("files")
+    if type(declared) is not dict:
+        raise ValueError("GL manifest files must be an object")
+    observed = {entry["name"]: entry for entry in inputs}
+    for name in optional:
+        if name in declared or name in documents:
+            entry = declared.get(name)
+            actual = observed.get(name)
+            if (type(entry) is not dict or actual is None or type(entry.get("byte_size")) is not int
+                    or entry["byte_size"] != actual["byte_size"] or entry.get("sha256") != actual["sha256"]):
+                raise ValueError("Optional GL input must have matching manifest length/SHA: " + name)
     return documents, inputs
 
 
@@ -212,18 +235,19 @@ def check_general_to_subsidiary(general, subsidiary, trial):
                         "subsidiaries": len(subsidiary.get("subsidiaries") or [])}}
 
 
-def check_ledger_to_report(trial, sheet):
+def check_ledger_to_report(trial, sheet, roles=None, payables=None):
+    roles = roles or LEGACY_ROLES
     findings = []
     rows = {row.get("account"): row for row in trial.get("rows") or []}
     def signed(account):
         row = rows.get(account) or {}
         return row.get("closing_debit", 0) - row.get("closing_credit", 0)
     expected = {
-        "货币资金": signed("1002"),
-        "存货": signed("1001"),
-        "预付账款": max(0, signed("2202")),
-        "应付账款": max(0, -signed("2202")),
-        "实收资本": max(0, -signed("3001")),
+        "货币资金": signed(roles["bank"]),
+        "存货": signed(roles["inventory"]),
+        "预付账款": payables["debit_candidate_cents"] if payables is not None else max(0, signed(roles["payables"])),
+        "应付账款": payables["credit_candidate_cents"] if payables is not None else max(0, -signed(roles["payables"])),
+        "实收资本": -signed(roles["capital"]),
     }
     actual = {}
     for group in ("assets", "liabilities", "equity"):
@@ -250,49 +274,72 @@ def check_ledger_to_report(trial, sheet):
     return {"id": "ledger_to_report", "title": CHECK_TITLES["ledger_to_report"],
             "status": status_of(findings), "findings": findings,
             "summary": {"assets": assets, "liabilities_equity": other,
-                        "reclass_prepaid": expected["预付账款"]}}
+                        "reclass_prepaid": expected["预付账款"],
+                        "mapping_basis": "SUPPLIED_SYNTHETIC_STATEMENT_MAP_PENDING_CLASSIFICATION",
+                        "classification_pending": True}}
 
 
-def check_bank(statement, journal):
-    findings = []
-    opening = statement.get("opening_balance_cents")
-    entries = statement.get("entries") or []
-    inflow = sum(item.get("amount_cents", 0) for item in entries
-                 if item.get("direction") == "IN")
-    outflow = sum(item.get("amount_cents", 0) for item in entries
-                  if item.get("direction") == "OUT")
-    computed = opening + inflow - outflow
-    closing = statement.get("closing_balance_cents")
-    if computed != closing:
-        findings.append({"date": None, "amount": None,
-                         "journal_balance": computed, "statement_balance": closing})
-    if journal.get("closing_balance_cents") != closing:
-        findings.append({"date": None, "amount": None,
-                         "journal_balance": journal.get("closing_balance_cents"),
-                         "statement_balance": closing})
-    journal_entries = journal.get("entries") or []
-    key = lambda item: (item.get("date"), item.get("direction"), item.get("amount_cents"),
-                        item.get("reference"))
-    journal_keys = [key(item) for item in journal_entries]
-    statement_keys = [key(item) for item in entries]
-    for item in journal_entries:
-        if key(item) not in statement_keys:
-            findings.append({"date": item.get("date"), "amount": item.get("amount_cents"),
-                             "journal_balance": journal.get("closing_balance_cents"),
-                             "statement_balance": closing, "side": "账有实无"})
-    for item in entries:
-        if key(item) not in journal_keys:
-            findings.append({"date": item.get("date"), "amount": item.get("amount_cents"),
-                             "journal_balance": journal.get("closing_balance_cents"),
-                             "statement_balance": closing, "side": "实有账无"})
+def check_bank(statement, journal, support=None, general=None, trial=None, roles=None, opening=None):
+    roles = roles or LEGACY_ROLES
+    bank_account = roles["bank"]
+    reconciliation = reconcile_balances(statement, journal, support, opening)
+    findings = [dict(item) for item in reconciliation["exceptions"]]
+    # The enterprise bank journal must be the bank balance in the supplied books.
+    # Proposed adjustments never change original GL/financial statements.
+    binding = []
+    source = reconciliation.get("source_checks", {}).get("BOOK", {})
+    for label, document, key in (("ledger_general", general, "accounts"),
+                                  ("trial_balance", trial, "rows")):
+        if document is None:
+            continue
+        rows = [r for r in document.get(key, []) if r.get("account") == bank_account]
+        if len(rows) != 1:
+            binding.append({"code": "BANK_GL_COVERAGE", "field": label + "." + bank_account,
+                            "message": "单账户合成版要求角色指定的唯一银行科目"})
+            continue
+        row = rows[0]
+        expected = {"debit_cents": source.get("inflow_cents"),
+                    "credit_cents": source.get("outflow_cents"),
+                    "closing_balance_cents": journal.get("closing_balance_cents")}
+        actual = {"debit_cents": row.get("debit_cents"),
+                  "credit_cents": row.get("credit_cents"),
+                  "closing_balance_cents": (row["closing_debit"] - row["closing_credit"]
+                                            if type(row.get("closing_debit")) is int and
+                                            type(row.get("closing_credit")) is int else None)}
+        if any(type(expected[k]) is not int or type(actual[k]) is not int or
+               expected[k] != actual[k] for k in expected):
+            binding.append({"code": "BANK_GL_MISMATCH", "field": label + "." + bank_account,
+                            "message": "企业银行日记账发生额/未调整余额与银行角色科目不一致",
+                            "expected": expected, "actual": actual})
+    if binding:
+        reconciliation["exceptions"].extend(binding)
+        reconciliation["fully_explained"] = False
+        if reconciliation["status"] not in ("INVALID", "INCOMPLETE"):
+            reconciliation["status"] = "UNRESOLVED"
+        findings.extend(binding)
+    if reconciliation["opening_followup"]["status"] == "INVALID":
+        findings.extend(reconciliation["opening_followup"]["exceptions"])
+        reconciliation["status"] = "INVALID"
+        reconciliation["fully_explained"] = False
+    findings.extend(dict(item) for item in reconciliation["unresolved_items"])
+    status = {"RECONCILED": "RECONCILING_ITEMS" if reconciliation["items"] else "MATCHED",
+              "RECONCILED_WITH_BOOK_ADJUSTMENTS": "REQUIRES_ADJUSTMENT",
+              "UNRESOLVED": "DIFFERENCES", "INCOMPLETE": "INCOMPLETE",
+              "INVALID": "INVALID"}[reconciliation["status"]]
+    bank_source = reconciliation.get("source_checks", {}).get("BANK", {})
     return {"id": "bank_reconcile", "title": CHECK_TITLES["bank_reconcile"],
-            "status": status_of(findings), "findings": findings,
-            "summary": {"opening": opening, "inflow": inflow, "outflow": outflow,
-                        "statement_closing": closing,
-                        "journal_closing": journal.get("closing_balance_cents")}}
+            "status": status, "findings": findings, "reconciliation": reconciliation,
+            "summary": {"opening": statement.get("opening_balance_cents"),
+                        "inflow": bank_source.get("inflow_cents"),
+                        "outflow": bank_source.get("outflow_cents"),
+                        "statement_closing": statement.get("closing_balance_cents"),
+                        "journal_closing": journal.get("closing_balance_cents"),
+                        "residual_cents": reconciliation["residual_cents"],
+                        "book_adjustment_required": reconciliation["book_adjustment_required"]}}
 
 
-def check_attachments(entries, attachments):
+def check_attachments(entries, attachments, roles=None):
+    roles = roles or LEGACY_ROLES
     findings = []
     index = {item.get("voucher_id"): item for item in attachments.get("attachments") or []}
     for entry in entries:
@@ -302,11 +349,11 @@ def check_attachments(entries, attachments):
         credit_accounts = {line.get("account") for line in entry.get("lines") or []
                            if line.get("credit_cents", 0) > 0}
         required = set()
-        if "1001" in debit_accounts:
+        if roles["inventory"] in debit_accounts:
             required |= {"INVOICE", "CONTRACT", "GOODS_RECEIPT"}
-        if "1002" in credit_accounts:
+        if roles["bank"] in credit_accounts:
             required |= {"APPROVAL", "BANK_RECEIPT"}
-        if "1002" in debit_accounts:
+        if roles["bank"] in debit_accounts:
             required.add("BANK_RECEIPT")
         amount = sum(line.get("debit_cents", 0) for line in entry.get("lines") or [])
         seen = set()
@@ -333,6 +380,10 @@ def check_attachments(entries, attachments):
 
 
 def build_report(gl_root, documents, inputs, argv):
+    role_info = resolve_account_roles(documents["chart_of_accounts.json"], documents.get("account_roles.json"))
+    role_info["file_identity"] = next((dict(entry) for entry in inputs if entry["name"] == "account_roles.json"), None)
+    roles = role_info["roles"]
+    payables = analyze_payables(documents["ledger_subsidiary.json"], roles)
     entries = documents["journal_entries.json"].get("entries") or []
     journal_map = {entry.get("entry_id"): entry for entry in entries}
     checks = [
@@ -344,9 +395,12 @@ def build_report(gl_root, documents, inputs, argv):
                                     documents["ledger_subsidiary.json"],
                                     documents["trial_balance.json"]),
         check_ledger_to_report(documents["trial_balance.json"],
-                               documents["balance_sheet.json"]),
-        check_bank(documents["bank_statement.json"], documents["bank_journal.json"]),
-        check_attachments(entries, documents["attachment_index.json"]),
+                               documents["balance_sheet.json"], roles, payables),
+        check_bank(documents["bank_statement.json"], documents["bank_journal.json"],
+                   documents.get("bank_reconciliation_support.json"),
+                   documents["ledger_general.json"], documents["trial_balance.json"], roles,
+                   documents.get("bank_outstanding_opening.json")),
+        check_attachments(entries, documents["attachment_index.json"], roles),
     ]
     six = [item for item in checks if item["id"] != "attachments"]
     statuses = {item["id"]: item["status"] for item in checks}
@@ -355,9 +409,9 @@ def build_report(gl_root, documents, inputs, argv):
     trial_rows = {row.get("account"): row
                   for row in documents["trial_balance.json"].get("rows") or []}
     notes = []
-    ap = trial_rows.get("2202") or {}
+    ap = trial_rows.get(roles["payables"]) or {}
     if ap.get("closing_debit", 0) > ap.get("closing_credit", 0):
-        notes.append("应付账款借方余额 %s 已重分类为预付账款，需人类判断是否为多付/预付。"
+        notes.append("应付账款借方余额 %s 按本合成报表映射列入预付账款；真实列报须检查合同性质、结算及可收回性，不能仅凭借方余额定性。"
                      % format_money(ap.get("closing_debit") - ap.get("closing_credit")))
     notes.append("六类核对仅为数字与凭证/报表/银行的勾稽，不能替代函证、监盘、期后付款等实质性程序。")
     meta = documents["gl_manifest.json"]
@@ -365,6 +419,8 @@ def build_report(gl_root, documents, inputs, argv):
         "version": VERSION,
         "period": meta.get("period"),
         "batch_id": (meta.get("batch") or {}).get("batch_id"),
+        "account_roles": role_info,
+        "payables_analysis": payables,
         "checks_performed": len(checks),
         "unperformed": UNPERFORMED,
         "checks": checks,
@@ -400,6 +456,19 @@ def render_markdown(report, gl_root):
         if summary:
             lines.append("- 摘要：" + "；".join("%s=%s" % (key, value)
                                                for key, value in sorted(summary.items())))
+        reconciliation = check.get("reconciliation")
+        if reconciliation:
+            lines.extend(["", "| 企业账侧 | 金额（分） | 银行侧 | 金额（分） |",
+                          "| --- | ---: | --- | ---: |"])
+            for label, key in (("原始期末余额", "closing_balance_cents"),
+                               ("加：有效调节", "additions_cents"),
+                               ("减：有效调节", "deductions_cents"),
+                               ("调节后余额", "adjusted_balance_cents")):
+                lines.append("| %s | %s | %s | %s |" % (label, reconciliation["book_side"][key],
+                             label, reconciliation["bank_side"][key]))
+            lines.append("算术相等=%s；有据解释=%s；企业待补记=%s。未自动入账或形成审计结论。" % (
+                reconciliation["arithmetic_balanced"], reconciliation["fully_explained"],
+                reconciliation["book_adjustment_required"]))
         if check["findings"]:
             lines.append("")
             lines.append("| 差异 | 字段 |")
@@ -456,10 +525,14 @@ def main(argv=None):
         print(json.dumps({"status": "ERROR", "kind": "usage", "error": str(exc)},
                          ensure_ascii=False))
         return 2
-    report = build_report(gl_root, documents, inputs, [sys.executable, "-B",
+    try:
+        report = build_report(gl_root, documents, inputs, [sys.executable, "-B",
                                                        "scripts/reconcile_gl_v1.py",
                                                        "--gl-root", str(gl_root),
                                                        "--out-dir", str(out_dir)])
+    except (TypeError, AttributeError, KeyError, ValueError) as exc:
+        print(json.dumps({"status": "ERROR", "kind": "content", "error": str(exc)}, ensure_ascii=False))
+        return 2
     out_dir.mkdir(parents=True, exist_ok=True)
     json_bytes = json.dumps(report, ensure_ascii=False, indent=2,
                             sort_keys=True).encode("utf-8") + b"\n"
@@ -482,7 +555,7 @@ def main(argv=None):
                       "overall": overall,
                       "checks": {item["id"]: item["status"] for item in report["checks"]},
                       "out": str(out_dir)}, ensure_ascii=False))
-    return 0 if overall == "ALL_MATCHED" else 1
+    return 2 if any(c["status"] == "INVALID" for c in report["checks"]) else (0 if overall == "ALL_MATCHED" else 1)
 
 
 if __name__ == "__main__":

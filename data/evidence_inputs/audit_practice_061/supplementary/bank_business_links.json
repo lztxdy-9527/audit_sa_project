@@ -1,0 +1,30 @@
+{
+  "links": [
+    {
+      "bank_reference": "B001",
+      "evidence_refs": [
+        "SYNTHETIC-EXPLICIT-DOMAIN-MAPPING-B001-P01"
+      ],
+      "ledger_id": "P01",
+      "ledger_type": "PAYMENT"
+    },
+    {
+      "bank_reference": "B002",
+      "evidence_refs": [
+        "SYNTHETIC-EXPLICIT-DOMAIN-MAPPING-B002-P02"
+      ],
+      "ledger_id": "P02",
+      "ledger_type": "PAYMENT"
+    },
+    {
+      "bank_reference": "BR001",
+      "evidence_refs": [
+        "SYNTHETIC-EXPLICIT-DOMAIN-MAPPING-BR001-R01"
+      ],
+      "ledger_id": "R01",
+      "ledger_type": "REFUND"
+    }
+  ],
+  "note": "显式合成跨域参考映射，非金额猜配；BI001/BF001无采购付款业务归属，保留独立银行事项。",
+  "version": "bank-business-links-1.0"
+}

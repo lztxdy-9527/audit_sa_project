@@ -1,0 +1,35 @@
+{
+  "fixture_label": "PROTOCOL_TEST_FIXTURE_ONLY",
+  "fixture_id": "TASK035-HUMAN-INPUT-001",
+  "status": "HUMAN_PROVIDED_VALUES_REGISTERED",
+  "scope": "TASK-035 pure-memory protocol tests only; no real batch judgment or approval",
+  "human_values": {
+    "event_id": "1",
+    "actor_id": "1",
+    "declaration_note": "1",
+    "decided_at_raw": "2026-10-16",
+    "assessment": "通过",
+    "reason": "无明显不一致且合规"
+  },
+  "provenance": {
+    "first_human_reply_raw": "这六个原文值我有哪些选项可以填，还是说可以随便填？如果无限制，我选择1、1、1、2026-10-16-12am、通过、无明显不一致且合规",
+    "clarification_presented": "Other five values are nonempty test strings; original time invalid; human asked to select a valid date-only or explicit-offset datetime literal. No time inferred.",
+    "second_human_reply_raw": "2026-10-16（只记录日期）",
+    "selected_option_raw_value": "2026-10-16",
+    "time_precision": "DATE_ONLY",
+    "timezone_added": false,
+    "original_invalid_reply_preserved_at": "data/reviews/task034_gpt_20261016_115103/human_fixture_followup_pending.json"
+  },
+  "usage_constraints": {
+    "preserve_human_strings_exactly": true,
+    "metadata_outside_closed_submission_schema": true,
+    "may_construct_technical_bindings_separately": true,
+    "may_invent_additional_positive_human_fields": false,
+    "this_is_not_a_human_initial_judgment_record": true,
+    "identity_authenticated": false,
+    "real_batch_approval": null,
+    "human_initial_judgment_saved": false,
+    "ai_enabled": false,
+    "next_step_allowed": false
+  }
+}

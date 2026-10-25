@@ -1,0 +1,10 @@
+{
+  "inputs": {
+    "batch_dir": "data/batches/task027r1_run_04/batch_normal",
+    "task043_input_root": "data/evidence_inputs/practical_bank_reconciliation_20261025/task043_input",
+    "gl_root": "data/evidence_inputs/practical_bank_reconciliation_20261025/gl"
+  },
+  "output_root": "outputs",
+  "open_browser": true,
+  "review_notes": null
+}

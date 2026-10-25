@@ -1,0 +1,162 @@
+{
+  "manifest_version": "TASK-003-R2-batch-manifest-1.2",
+  "batch_id": "batch_normal",
+  "received_at_utc": "2026-10-15T08:41:01+00:00",
+  "mode": "DEVELOPMENT_ONLY",
+  "batch_status": "DEV_GATE1_PACKET_READY",
+  "receive_exit_code": 0,
+  "failure_reasons": [],
+  "failure": {
+    "stage": null,
+    "current_stage": "write_manifest",
+    "exceptions": [],
+    "material_write_failures": [],
+    "scene_path": "D:\\harness work\\audit_sa_project\\data\\batches\\task027r1_run_04\\batch_normal",
+    "note": "批次已创建后发生运行错误时保留现场：不删除、不覆盖、不自动换目录重跑。未知值记为 null，未启动 checker 时不虚构命令、退出码或质量报告。"
+  },
+  "source": {
+    "original_path": "D:\\harness work\\audit_sa_project\\data\\batches\\task027r1_run_04\\inputs\\normal.xlsx",
+    "file_name": "normal.xlsx",
+    "size_bytes": 7177,
+    "size_note": "无法取得真实大小时为 null，不用 0 代替未知。",
+    "source_description": "TASK-027-R1 测试样本 normal：不构成业务范围确认",
+    "source_description_is_verified_fact": false,
+    "source_description_note": "按传入原字符串保存（含首尾空格与换行）；仅用 strip 判断是否全为空白。",
+    "erp_export_at_utc": null,
+    "erp_export_at_note": "无法获知真实 ERP 导出时间，未使用接收时间冒充导出时间"
+  },
+  "expected_scope": {
+    "company": "澄明商贸有限公司",
+    "period_start": "2026-09-01",
+    "period_end": "2026-09-30",
+    "as_of_date": "2026-09-30",
+    "currency": "CNY",
+    "synthetic_declaration": "全部数据为合成数据，仅用于采购付款异常筛查与审计辅助的开发与验收演示。",
+    "scope_source": "来自 docs/SPEC_V1.md 与 TASK-003_DRAFT.md 的任务设定与来源声明；不能据四表独立证明主体真实性或业务历史完整性。",
+    "erp_export_at_utc": null
+  },
+  "hashes": {
+    "source_before_copy": "8f6f2a989f3f3069e52ea495ebb6ce96a88e4c2537f9205f72491736c754a341",
+    "source_after_copy": "8f6f2a989f3f3069e52ea495ebb6ce96a88e4c2537f9205f72491736c754a341",
+    "source_after_check": "8f6f2a989f3f3069e52ea495ebb6ce96a88e4c2537f9205f72491736c754a341",
+    "snapshot_after_copy": "8f6f2a989f3f3069e52ea495ebb6ce96a88e4c2537f9205f72491736c754a341",
+    "snapshot_after_check": "8f6f2a989f3f3069e52ea495ebb6ce96a88e4c2537f9205f72491736c754a341",
+    "snapshot_matches_source": true,
+    "snapshot_written": true,
+    "snapshot_note": "快照不可信或写入未完成时，不能当作完整快照使用；null 表示未知。",
+    "source_reading": {
+      "path": "input.xlsx",
+      "exists": true,
+      "sha256": "8f6f2a989f3f3069e52ea495ebb6ce96a88e4c2537f9205f72491736c754a341",
+      "read_error": null
+    },
+    "receive_script": {
+      "path": "scripts/receive_demo_batch.py",
+      "sha256_before_run": "5219562017d15f1f3d4e19485225568f00929fbae8b31784205de618fe941df6",
+      "sha256_at_end": "5219562017d15f1f3d4e19485225568f00929fbae8b31784205de618fe941df6",
+      "stable_during_run": true
+    },
+    "checker": {
+      "path": "scripts/check_demo_data.py",
+      "sha256_before_run": "a7e5eb6797f4635ade4fbbc4bcc5c00e561a03e04f6bd232cd66fc1dbfb2c2e8",
+      "sha256_at_end": "a7e5eb6797f4635ade4fbbc4bcc5c00e561a03e04f6bd232cd66fc1dbfb2c2e8",
+      "stable_during_run": true
+    },
+    "spec": {
+      "path": "docs/SPEC_V1.md",
+      "exists": true,
+      "sha256": "5df632ed7529507c07bec151586d06858091c9d849c363c8b2cb0962a9a79236",
+      "read_error": null
+    },
+    "contract_draft": {
+      "path": "docs/AUDIT_CONTRACT_DRAFT.md",
+      "exists": true,
+      "sha256": "af405cb6e3c4eb103b967b9520bd221a03acd266c1cd666fe79a12fe9eedca27",
+      "read_error": null
+    }
+  },
+  "checker_invocation": {
+    "argv": [
+      "D:\\harness work\\audit_sa_project\\.venv\\Scripts\\python.exe",
+      "D:\\harness work\\audit_sa_project\\scripts\\check_demo_data.py",
+      "--workbook",
+      "D:\\harness work\\audit_sa_project\\data\\batches\\task027r1_run_04\\batch_normal\\source\\input.xlsx",
+      "--report",
+      "D:\\harness work\\audit_sa_project\\data\\batches\\task027r1_run_04\\batch_normal\\checks\\quality_report.json"
+    ],
+    "attempted": true,
+    "started": true,
+    "exit_code": 0,
+    "report": {
+      "path": "checks/quality_report.json",
+      "exists": true,
+      "sha256": "ee2125535b770a2de24d62e197ae4d1643467883825c31211b297da47eb4e69b",
+      "read_error": null
+    },
+    "stdout_log": {
+      "path": "logs/checker.stdout.txt",
+      "exists": true,
+      "sha256": "81805835eae0c8875bd0c9eed45bb7318d99c0425470e1622ec0124760cc9814",
+      "read_error": null
+    },
+    "stderr_log": {
+      "path": "logs/checker.stderr.txt",
+      "exists": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "read_error": null
+    },
+    "report_result": "pass",
+    "report_workbook_sha256": "8f6f2a989f3f3069e52ea495ebb6ce96a88e4c2537f9205f72491736c754a341",
+    "report_checker_sha256": "a7e5eb6797f4635ade4fbbc4bcc5c00e561a03e04f6bd232cd66fc1dbfb2c2e8",
+    "report_matches_snapshot": true,
+    "report_matches_checker": true
+  },
+  "report_validation": {
+    "attempted": true,
+    "valid": true,
+    "problems": [],
+    "report_readable": true
+  },
+  "code_snapshot": {
+    "receive_demo_batch.py": {
+      "path": "code_snapshot/receive_demo_batch.py",
+      "exists": true,
+      "sha256": "5219562017d15f1f3d4e19485225568f00929fbae8b31784205de618fe941df6",
+      "expected_sha256": "5219562017d15f1f3d4e19485225568f00929fbae8b31784205de618fe941df6",
+      "matches_source": true,
+      "read_error": null
+    },
+    "check_demo_data.py": {
+      "path": "code_snapshot/check_demo_data.py",
+      "exists": true,
+      "sha256": "a7e5eb6797f4635ade4fbbc4bcc5c00e561a03e04f6bd232cd66fc1dbfb2c2e8",
+      "expected_sha256": "a7e5eb6797f4635ade4fbbc4bcc5c00e561a03e04f6bd232cd66fc1dbfb2c2e8",
+      "matches_source": true,
+      "read_error": null
+    }
+  },
+  "contract_status": "DRAFT_NOT_IN_FORCE",
+  "gate1_approval": null,
+  "gate2_approval": null,
+  "next_step_allowed": false,
+  "gate1_packet": {
+    "path": "gate1_packet.md",
+    "exists": true,
+    "sha256": "9d850f7edf88b23420c78a18ceb210cfea21b2ad9670c10d00c1a0fbf0f4c363",
+    "read_error": null
+  },
+  "reuse_of_prior_artifacts": {
+    "checker": "复用已验收的 scripts/check_demo_data.py CLI，未复制其校验逻辑，未修改该文件",
+    "generator_imported": false,
+    "answer_book_read": false,
+    "old_checks_or_evaluation_used_as_result": false
+  },
+  "known_limits": [
+    "本批次为开发态接收，仅使用项目内合成数据与既有案例，不接收真实企业材料。",
+    "来源描述按传入原字符串保存，是未经验证的声明，不构成主理人对范围或导出条件的确认。",
+    "无法获知真实 ERP 导出时间，erp_export_at_utc 记为 null，不用接收时间冒充。",
+    "预期公司、期间与截至日来自 docs/SPEC_V1.md 与任务卡设定，不能据四张表独立证明公司主体或全部业务历史完整性。",
+    "原始快照逐字节保留原单元格值、类型与行号；本任务不另做转换后的数据表。",
+    "本材料不构成 Gate 1 批准、不构成契约生效、不产生风险等级或任何审计结论。"
+  ]
+}

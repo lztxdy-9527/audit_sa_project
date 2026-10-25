@@ -1,0 +1,28 @@
+{
+  "control_totals": {
+    "allocations_pay_cents": 1000000,
+    "allocations_refund_cents": 100000,
+    "payables_cents": 500000,
+    "payments_gross_pay_cents": 1000000,
+    "payments_refund_cents": 100000
+  },
+  "counts": {
+    "allocations": 3,
+    "payables": 1,
+    "payments": 3,
+    "suppliers": 2
+  },
+  "independent_from_current_import_calculation": true,
+  "note": "从既有合成案例设计登记的独立预期，不是读取本轮normalized后自算出的外部证明，不代表已取得真实ERP控制报表。",
+  "scope": {
+    "company": "澄明商贸有限公司",
+    "currency": "CNY",
+    "cutoff_date": "2026-09-30",
+    "period_end": "2026-09-30",
+    "period_start": "2026-09-01"
+  },
+  "source_authenticity_proven": false,
+  "source_reference": "SYNTHETIC-POPULATION-CONTROL-061",
+  "synthetic_only": true,
+  "version": "synthetic-source-control-report-1.0"
+}

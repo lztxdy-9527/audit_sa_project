@@ -266,7 +266,7 @@
   <b><span class="num">4</span>事实底稿与人类初判</b>
   <ul>
     <li>把线索、金额、来源单元格整理成<span class="term" tabindex="0" data-tip="审计人员能直接核对的底稿：线索是什么、金额多少、来自哪张表哪一行哪一列。">事实底稿</span>；</li>
-    <li>审计人员填写初判；程序保存为六文件 + 三封装，并绑定当时材料指纹；</li>
+    <li>支持初判保存的核心与运行适配；当前一键演示只复用已登记的合成人工原文字段，保存为六文件 + 三封装，并绑定当时材料指纹；</li>
     <li>程序不替人写结论；真实初判未保存。</li>
   </ul>
 </div>
@@ -275,7 +275,7 @@
   <b><span class="num">5</span>账证 / 账实 / GL 借贷核对</b>
   <ul>
     <li><span class="term" tabindex="0" data-tip="账上的应付、付款、退款，与发票、合同、入库、审批、回单等凭证逐项对得上。">账证相符</span>（字段级 L1）：金额、日期、对象、方向、状态；缺失/多余单独列；</li>
-    <li><span class="term" tabindex="0" data-tip="账面的付款/退款与银行流水逐笔对上，并核对期间合计与未达账项。">账实相符</span>（银行）：按参考号/索引匹配，期间合计，未达账项；</li>
+    <li><span class="term" tabindex="0" data-tip="账面的付款/退款与银行流水逐笔对上，并核对期间合计与未达账项。">账实相符</span>（银行）：按参考号/索引匹配，期间合计；另有四类未达与两栏余额调节，缺证和待补记单列；</li>
     <li><span class="term" tabindex="0" data-tip="按“有借必有贷、借贷必相等”检查记账凭证、试算平衡、总账明细账、报表、银行调节。">GL 六类核对</span>：凭证平衡、试算平衡、账证、账账、账表、账实（+附件）。</li>
   </ul>
 </div>
@@ -286,7 +286,7 @@
     <li>生成<span class="term" tabindex="0" data-tip="不需要服务器，双击 HTML 文件就能在浏览器里看的页面。">静态 HTML 站点</span>：问题清单、全量清单、筛选、下钻、GL 页面；</li>
     <li>生成 <span class="term" tabindex="0" data-tip="用 Python 的 openpyxl 生成 .xlsx，可自动筛选、单元格之间可超链接跳转。">Excel 底稿</span>：科目余额表、记账凭证、总账、明细账、账表核对、银行调节；</li>
     <li><span class="term" tabindex="0" data-tip="在网页里填写审阅状态和审计问题，导出 JSON，再由命令合并成《审阅记录.xlsx》并打徽标。">网页审阅</span>；</li>
-    <li>双击 <code>一键对账.cmd</code> 顺序跑完七步，输出 <code>outputs\&lt;run_id&gt;\index.html</code>。</li>
+    <li>双击 <code>一键对账.cmd</code> 顺序跑完六阶段，输出 <code>outputs\&lt;run_id&gt;\index.html</code>。</li>
   </ul>
 </div>
 
@@ -325,13 +325,13 @@
   <tbody>
     <tr><td><code>input_contract_v1.py</code></td><td>业务凭证输入的“收货检查”：格式、字段、金额、日期、链接、清单哈希。</td></tr>
     <tr><td><code>gl_input_contract_v1.py</code></td><td>总账账套的“收货检查”：借贷平衡、科目、余额表、明细账、报表、银行、附件。</td></tr>
-    <tr><td><code>run_runtime_demo.py</code></td><td>四相符演示主链：接收→Gate1→标准化→SQLite→Gate2→SQL 筛查→复算→底稿→初判保存→账证→账实。</td></tr>
+    <tr><td><code>run_runtime_demo.py</code></td><td>四相符演示主链：读取已接收合成批次→Gate1→标准化→SQLite→Gate2→SQL 筛查→复算→底稿→初判保存→账证→账实。</td></tr>
     <tr><td><code>build_trace_index.py</code></td><td>把“线索 → 账务行 → 凭证 → 原始表行（+GL）”串成证据链索引。</td></tr>
     <tr><td><code>voucher_match_v1.py</code></td><td>账证核对：金额/税额/日期/对象/方向/状态，缺失/多余。</td></tr>
     <tr><td><code>bank_reconcile_v1.py</code></td><td>账实核对：流水逐笔、期间合计、未达账项。</td></tr>
     <tr><td><code>reconcile_gl_v1.py</code></td><td>GL 六类核对：凭证/试算/账证/账账/账表/账实（+附件）。</td></tr>
     <tr><td><code>build_drilldown_site.py</code></td><td>生成静态站点：问题清单、全量清单、下钻、GL 页、筛选、审阅表单。</td></tr>
-    <tr><td><code>build_excel_workbook.py</code></td><td>生成 Excel 底稿：问题清单、台账、原表行、凭证、GL 七页、自动筛选、超链接。</td></tr>
+    <tr><td><code>build_excel_workbook.py</code></td><td>生成 Excel 底稿：问题清单、台账、原表行、凭证、GL 八页与审计跟进、共十五页、自动筛选、超链接。</td></tr>
     <tr><td><code>apply_review_notes.py</code></td><td>校验网页导出的审阅记录，生成《审阅记录.xlsx》，合并徽标与筛选。</td></tr>
     <tr><td><code>build_intake_guide.py</code></td><td>数据投放指引：目录骨架、放入说明、状态页（已提供/缺失/需校验）。</td></tr>
     <tr><td><code>run_all.py</code></td><td>一键编排：契约→演示→索引→GL 核对→站点→Excel→可选审阅，输出 run_summary。</td></tr>
@@ -361,7 +361,7 @@ audit_sa_project/
 │     ├─ <b>index.html</b>             主入口（双击看）
 │     ├─ gl/                           GL 六类核对报告
 │     ├─ excel/证据链底稿.xlsx         Excel 底稿
-│     ├─ logs/                         七步日志
+│     ├─ logs/                         六阶段日志
 │     └─ run_summary.json              运行摘要（步骤/退出码）
 └─ <b>docs/</b>                说明、任务卡、评审、决策记录
 </div>
@@ -411,6 +411,7 @@ audit_sa_project/
 
 <h2 id="limits">边界：它不做什么</h2>
 <div class="warn">
+  <p><b>本轮新增：</b>四类未达、两栏银行余额调节、所提供期后清理记录匹配、企业待补记、逐项取证及审计程序待办。算术相等、证据解释与人工判断分别列示；不自动改账。一般应付账龄分析仍未实现。</p>
   <p><b>不做：</b>数据清洗、银行对账单版式适配、发票/回单影像与 OCR、外部查验、函证、监盘、期后付款、截止测试、账龄分析、关联方/舞弊专项、AI 建议、人类终判。</p>
   <p><b>不承诺：</b>凭证/流水真实、发票真伪、批次批准、身份认证、审计结论。真实批准 <code>null</code>、真实初判未保存、<code>next_step_allowed=false</code>、<code>ai_enabled=false</code>。</p>
   <p><b>适用：</b>已规整的合成数据演示；换真实数据需另行授权、脱敏、输入映射与新卡。</p>

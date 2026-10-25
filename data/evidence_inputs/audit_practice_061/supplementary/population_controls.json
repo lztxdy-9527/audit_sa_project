@@ -1,0 +1,30 @@
+{
+  "control_totals": {
+    "allocations_pay_cents": 1000000,
+    "allocations_refund_cents": 100000,
+    "payables_cents": 500000,
+    "payments_gross_pay_cents": 1000000,
+    "payments_refund_cents": 100000
+  },
+  "counts": {
+    "allocations": 3,
+    "payables": 1,
+    "payments": 3,
+    "suppliers": 2
+  },
+  "scope": {
+    "company": "澄明商贸有限公司",
+    "currency": "CNY",
+    "cutoff_date": "2026-09-30",
+    "period_end": "2026-09-30",
+    "period_start": "2026-09-01"
+  },
+  "source_refs": [
+    {
+      "document": "source_control_report.json",
+      "reference": "SYNTHETIC-POPULATION-CONTROL-061",
+      "source_kind": "SYNTHETIC_DESIGN_FIXTURE_NOT_AUTHENTICATED"
+    }
+  ],
+  "version": "population-controls-1.0"
+}

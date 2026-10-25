@@ -239,7 +239,7 @@ def read_input_root(input_root: Path) -> dict:
     return files
 
 
-def validate_manifest(reasons: Reasons, manifest, files):
+def validate_manifest(reasons: Reasons, manifest, files, expected_batch_id=BATCH_ID):
     field = MANIFEST_FILE
     if not check_closed_keys(reasons, manifest, ("input_version", "batch_id", "entity",
                                                  "files"), field):
@@ -248,9 +248,10 @@ def validate_manifest(reasons: Reasons, manifest, files):
         add_reason(reasons, "MANIFEST_VERSION", field + ".input_version",
                    "必须为 %s 之一" % " 或 ".join(ACCEPTED_INPUT_VERSIONS),
                    actual=manifest.get("input_version"))
-    if manifest.get("batch_id") != BATCH_ID:
+    if manifest.get("batch_id") != expected_batch_id:
         add_reason(reasons, "MANIFEST_BATCH", field + ".batch_id",
-                   "必须为 %s" % BATCH_ID, actual=manifest.get("batch_id"))
+                   "必须为本次账务批次 %s" % expected_batch_id,
+                   expected=expected_batch_id, actual=manifest.get("batch_id"))
     entity = manifest.get("entity")
     expected_entity = {"company": COMPANY, "currency": CURRENCY,
                        "period_start": PERIOD_START, "period_end": PERIOD_END,
@@ -502,16 +503,56 @@ def load_ledger(db_path: Path) -> dict:
         raise ContractUsageError("无法只读打开 ledger 数据库：%s" % exc)
     try:
         cursor = connection.cursor()
+        metadata = dict(cursor.execute(
+            "SELECT metadata_key, metadata_value FROM run_metadata").fetchall())
+        context = json.loads(metadata["normalization_context_json"])
+        if type(context) is not dict or type(context.get("source")) is not dict:
+            raise ContractUsageError("ledger metadata 的标准化上下文/来源必须为对象")
+        source = context.get("source") or {}
+        raw_input_path = source.get("input_path")
+        if type(raw_input_path) is not str or not raw_input_path:
+            raise ContractUsageError("ledger metadata 缺少源快照原路径")
+        workbook = Path(raw_input_path)
+        if not workbook.is_absolute():
+            raise ContractUsageError("ledger metadata 源快照必须为明确绝对路径")
+        for component in (*reversed(workbook.parents), workbook):
+            _reject_reparse(component, "ledger.normalization_context.source.input_path")
+        workbook = workbook.resolve()
+        try:
+            workbook.relative_to((ROOT / "data/batches").resolve())
+        except ValueError:
+            raise ContractUsageError("ledger metadata 源快照不在已接收批次根内")
+        batch_dir = workbook.parent.parent
+        if workbook != batch_dir / "source/input.xlsx" or not workbook.is_file():
+            raise ContractUsageError("ledger metadata 不指向接收批次 source/input.xlsx")
+        manifest_path = batch_dir / "batch_manifest.json"
+        _reject_reparse(manifest_path, "ledger.batch_manifest")
+        batch_manifest = json.loads(manifest_path.read_bytes())
+        if type(batch_manifest) is not dict:
+            raise ContractUsageError("ledger metadata 对应接收清单必须为对象")
+        batch_id = batch_manifest.get("batch_id")
+        workbook_sha = sha_bytes(workbook.read_bytes())
+        hashes = batch_manifest.get("hashes") or {}
+        if (not is_nonempty_text(batch_id)
+                or batch_manifest.get("mode") != "DEVELOPMENT_ONLY"
+                or batch_manifest.get("batch_status") != "DEV_GATE1_PACKET_READY"
+                or metadata.get("input_sha256") != workbook_sha
+                or source.get("input_sha256") != workbook_sha
+                or hashes.get("source_before_copy") != workbook_sha
+                or hashes.get("snapshot_after_check") != workbook_sha):
+            raise ContractUsageError("ledger metadata、接收清单与源工作簿身份不一致")
         ap_ids = {row[0] for row in cursor.execute("SELECT ap_id FROM payables")}
         payments = {}
         for payment_id, transaction_type in cursor.execute(
                 "SELECT payment_id, transaction_type FROM payments"):
             payments.setdefault(transaction_type, set()).add(payment_id)
-        return {"AP": ap_ids, "PAYMENT": payments.get("PAY", set()),
+        return {"batch_id": batch_id, "batch_relative": _relative(batch_dir),
+                "workbook_sha256": workbook_sha,
+                "AP": ap_ids, "PAYMENT": payments.get("PAY", set()),
                 "REFUND": payments.get("REFUND", set()),
                 "payments_by_type": {"PAY": payments.get("PAY", set()),
                                      "REFUND": payments.get("REFUND", set())}}
-    except sqlite3.Error as exc:
+    except (sqlite3.Error, ValueError, KeyError, OSError) as exc:
         raise ContractUsageError("ledger 数据库结构不符合预期：%s" % exc)
     finally:
         connection.close()
@@ -561,7 +602,7 @@ def run(input_root: Path, out_dir: Path, ledger_db: Path) -> int:
             add_reason(reasons, "MANIFEST_INVALID", MANIFEST_FILE,
                        "清单不是合法 UTF-8 JSON：%s" % exc)
         if manifest is not None:
-            validate_manifest(reasons, manifest, files)
+            validate_manifest(reasons, manifest, files, ledger["batch_id"])
 
     manifest_files = {}
     if type(manifest) is dict and type(manifest.get("files")) is list:
@@ -629,7 +670,7 @@ def run(input_root: Path, out_dir: Path, ledger_db: Path) -> int:
             "rejection_version": REJECTION_VERSION,
             "input_version": (manifest.get("input_version")
                                if type(manifest) is dict else None),
-            "batch_id": BATCH_ID,
+            "batch_id": ledger["batch_id"],
             "input_root": _relative(input_root),
             "ledger_source": ledger_identity,
             "reason_count": len(reasons.items),
@@ -660,7 +701,7 @@ def run(input_root: Path, out_dir: Path, ledger_db: Path) -> int:
     registry = {
         "registry_version": REGISTRY_VERSION,
         "input_version": manifest["input_version"],
-        "batch_id": BATCH_ID,
+        "batch_id": ledger["batch_id"],
         "entity": manifest["entity"],
         "input_root": _relative(input_root),
         "ledger_source": ledger_identity,

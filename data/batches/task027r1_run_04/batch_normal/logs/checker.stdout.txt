@@ -1,0 +1,7 @@
+工作簿: D:\harness work\audit_sa_project\data\batches\task027r1_run_04\batch_normal\source\input.xlsx
+四表来源行数: suppliers=2, payables=1, payments=3, allocations=3
+问题数量: 0
+不可用金额单元格: 0  完整金额: {"payables_payable_amount": 500000, "payments_amount": 1100000, "allocations_allocated_amount": 1100000}
+金额勾稽状态: ASSESSED
+结果: pass
+报告: D:\harness work\audit_sa_project\data\batches\task027r1_run_04\batch_normal\checks\quality_report.json

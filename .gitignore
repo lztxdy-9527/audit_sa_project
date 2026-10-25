@@ -9,3 +9,13 @@ pip_install.log
 
 # 运行证据（52 GB）不入 git；小样本用 git add -f 单独加入
 data/
+
+# 本地凭据与私钥不进入公开仓库
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 本机重新接收合成资料后生成的配置，不含于公共源配置
+config/run_all_local_*.json

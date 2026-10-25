@@ -10,6 +10,8 @@
 人类提交值只读已登记夹具（event2 六原文 / TASK-020 Gate 决定原文）；
 不批准真实批次、不认证身份、不开放 AI 或终判、无真实数据。
 
+可用 --batch-dir 选择经接收核验的合成批次；默认仍是既有固定样本。所有运行 API、
+账证/账实核对均使用同一选定批次及本轮新建 normalized/SQLite，不借用旧演示账务。
 一条命令跑完账-证-实（TASK-046）：在既有链之后，用 canonical 证据输入
 --evidence-input（默认 data/evidence_inputs/task043_v1_1）只读调用已接受的
 契约校验器、账证匹配器与账实勾对器，把四相符摘要写入 demo_summary.json/
@@ -44,8 +46,6 @@ HUMAN_FIXTURE = (ROOT / "data/reviews/task036r1_gpt_20261016_193749/"
                  "human_history_fixture_supplement.json")
 RECORDS_ROOT = ROOT / "data/human_initial_judgment_records"
 EVIDENCE_INPUT_DEFAULT = ROOT / "data/evidence_inputs/task043_v1_1"
-LEDGER_NORMALIZED = ROOT / "data/runtime/task042_dsh_01/normal.load/normalized.json"
-LEDGER_DB = ROOT / "data/sqlite_tests/task042_dsh_01/normal/runtime.sqlite3"
 CONTRACT = ROOT / "scripts/input_contract_v1.py"
 MATCHER = ROOT / "scripts/voucher_match_v1.py"
 RECONCILER = ROOT / "scripts/bank_reconcile_v1.py"
@@ -162,8 +162,9 @@ def prepare_roots(out_dir):
     return paths, leaf, scope, event1, event2, namespace, database, params
 
 
-def run_demo(out_dir, evidence_input=EVIDENCE_INPUT_DEFAULT):
+def run_demo(out_dir, evidence_input=EVIDENCE_INPUT_DEFAULT, *, batch_dir=BATCH):
     started = time.monotonic()
+    batch_dir = resolve_batch_dir(batch_dir)
     evidence_input = Path(evidence_input)
     if not evidence_input.is_absolute():
         evidence_input = Path.cwd() / evidence_input
@@ -172,26 +173,27 @@ def run_demo(out_dir, evidence_input=EVIDENCE_INPUT_DEFAULT):
     log = []
     command = {"argv": sys.argv[1:], "cwd": os.getcwd(), "python": sys.version.split()[0],
                "out_dir": rel(out_dir), "evidence_input": rel(evidence_input),
+               "batch_dir": rel(batch_dir),
                "started_at_note":
                "技术演示顺序；不记录人类决定时间，不取随机/身份"}
-    registry = step(log, "build_runtime_registry", rt.build_runtime_registry, BATCH, leaf,
+    registry = step(log, "build_runtime_registry", rt.build_runtime_registry, batch_dir, leaf,
                     scope_dir=scope,
                     initial_judgment_history={"namespace_relative": rel(namespace),
                                               "declared_scope": SCOPE})["registry"]
     request1 = step(log, "prepare_runtime_gate1_request",
-                    rt.prepare_runtime_gate1_request, BATCH, leaf, "DEMO-REQ-G1-0001")
+                    rt.prepare_runtime_gate1_request, batch_dir, leaf, "DEMO-REQ-G1-0001")
     fields = read(GATE_FIXTURE)
     submission1 = copy.deepcopy(fields["BASE1"]["submission"])
     submission1["batch_id"] = registry["batch_id"]
     submission1["request_binding"] = {
         "request_id": "DEMO-REQ-G1-0001",
         "materials_binding": request1["request"]["materials"]["materials_fingerprint"]}
-    decision1 = step(log, "save_runtime_gate1_decision", rt.save_runtime_gate1_decision, BATCH,
+    decision1 = step(log, "save_runtime_gate1_decision", rt.save_runtime_gate1_decision, batch_dir,
                      leaf, "DEMO-REQ-G1-0001", submission1, event1, scope_dir=scope)
-    step(log, "run_gate1_approved_load", rt.run_gate1_approved_load, BATCH, leaf,
+    step(log, "run_gate1_approved_load", rt.run_gate1_approved_load, batch_dir, leaf,
          scope_dir=scope, event_relative=rel(event1), database_path=database)
     request2 = step(log, "prepare_runtime_gate2_request",
-                    rt.prepare_runtime_gate2_request, BATCH, leaf, "DEMO-REQ-G2-0001",
+                    rt.prepare_runtime_gate2_request, batch_dir, leaf, "DEMO-REQ-G2-0001",
                     scope_dir=scope, event_relative=rel(event1), database_path=database)
     submission2 = copy.deepcopy(fields["BASE2"]["submission"])
     submission2["batch_id"] = registry["batch_id"]
@@ -201,18 +203,18 @@ def run_demo(out_dir, evidence_input=EVIDENCE_INPUT_DEFAULT):
     submission2["prior_decision_binding"] = {
         "wrapper_version": rt.GATE2_WRAPPER_VERSION, "record": decision1["record"],
         "record_fingerprint": decision1["record_fingerprint"]}
-    decision2 = step(log, "save_runtime_gate2_decision", rt.save_runtime_gate2_decision, BATCH,
+    decision2 = step(log, "save_runtime_gate2_decision", rt.save_runtime_gate2_decision, batch_dir,
                      leaf, "DEMO-REQ-G2-0001", submission2, event2, scope_dir=scope,
                      event_relative=rel(event1), database_path=database)
-    step(log, "run_gate2_approved_screen", rt.run_gate2_approved_screen, BATCH, leaf, **params)
-    step(log, "run_gate2_rule_crosscheck", rt.run_gate2_rule_crosscheck, BATCH, leaf, **params)
-    step(log, "run_gate2_fact_packet", rt.run_gate2_fact_packet, BATCH, leaf, **params)
+    step(log, "run_gate2_approved_screen", rt.run_gate2_approved_screen, batch_dir, leaf, **params)
+    step(log, "run_gate2_rule_crosscheck", rt.run_gate2_rule_crosscheck, batch_dir, leaf, **params)
+    step(log, "run_gate2_fact_packet", rt.run_gate2_fact_packet, batch_dir, leaf, **params)
     human = read(HUMAN_FIXTURE)["human_values"]
     expectations0 = {"expectations_version": HISTORY_EXPECTATIONS_VERSION,
                      "expected_namespace_relative": rel(namespace),
                      "expected_declared_scope": SCOPE, "expected_entries": []}
     prepared = step(log, "prepare_runtime_initial_judgment_request",
-                    rt.prepare_runtime_initial_judgment_request, BATCH, leaf,
+                    rt.prepare_runtime_initial_judgment_request, batch_dir, leaf,
                     "DEMO-REQ-IJ-0001", **params, history_expectations=expectations0)
     submission = {"submission_version": "TASK-034-human-initial-judgment-submission-1.0",
                   "event_id": human["event_id"], "batch_id": registry["batch_id"],
@@ -226,7 +228,7 @@ def run_demo(out_dir, evidence_input=EVIDENCE_INPUT_DEFAULT):
                   "decided_at_raw": human["decided_at_raw"],
                   "assessment": human["assessment"], "reason": human["reason"]}
     record_relative = (namespace / "rec_0001").relative_to(ROOT).as_posix()
-    saved = step(log, "save_runtime_initial_judgment", rt.save_runtime_initial_judgment, BATCH,
+    saved = step(log, "save_runtime_initial_judgment", rt.save_runtime_initial_judgment, batch_dir,
                  leaf, "DEMO-REQ-IJ-0001", submission, record_relative, **params,
                  history_expectations=expectations0)
     expectations1 = {"expectations_version": HISTORY_EXPECTATIONS_VERSION,
@@ -236,10 +238,12 @@ def run_demo(out_dir, evidence_input=EVIDENCE_INPUT_DEFAULT):
                                            "manifest_file_sha256":
                                                saved["manifest_file_sha256"]}]}
     verified = step(log, "verify_runtime_initial_judgment", rt.verify_runtime_initial_judgment,
-                    BATCH, leaf, **params, record_relative=record_relative,
+                    batch_dir, leaf, **params, record_relative=record_relative,
                     history_expectations=expectations1)
 
-    four = four_way(evidence_input, out_dir, log)
+    normalized_path = leaf.parent / (leaf.name + ".load") / "normalized.json"
+    four = four_way(evidence_input, out_dir, log,
+                    normalized_path=normalized_path, ledger_db=database)
     record_dir = namespace / "rec_0001"
     envelope = leaf.parent / (leaf.name + ".initial")
     packet = read(leaf.parent / (leaf.name + ".facts") / "fact_packet.json")
@@ -255,7 +259,7 @@ def run_demo(out_dir, evidence_input=EVIDENCE_INPUT_DEFAULT):
     summary = {
         "demo_version": "TASK-046-four-way-demo-1.0",
         "generated_by": "scripts/run_runtime_demo.py",
-        "batch": {"batch_id": registry["batch_id"], "source_batch_relative": rel(BATCH),
+        "batch": {"batch_id": registry["batch_id"], "source_batch_relative": rel(batch_dir),
                   "entity": packet["entity"],
                   "period": packet["entity"]["period"],
                   "banner": packet.get("banner")},
@@ -273,6 +277,10 @@ def run_demo(out_dir, evidence_input=EVIDENCE_INPUT_DEFAULT):
                   "overpayment_total_cents":
                       crosscheck["observed_summary"].get("r02_overpayment_total_cents")},
         "fact_packet_relative": rel(leaf.parent / (leaf.name + ".facts") / "fact_packet.json"),
+        "ledger_sources": {"normalized_relative": rel(normalized_path),
+                           "database_relative": rel(database),
+                           "normalized_file": identity(normalized_path),
+                           "database_file": identity(database)},
         "record": {
             "record_relative": record_relative,
             "status": verified["status"],
@@ -307,8 +315,14 @@ def run_demo(out_dir, evidence_input=EVIDENCE_INPUT_DEFAULT):
     return summary
 
 
-def four_way(evidence_input, out_dir, log):
+def four_way(evidence_input, out_dir, log, *, normalized_path=None, ledger_db=None):
     """只读调用已接受契约/账证/账实核对器；差异不被吞掉。"""
+    if normalized_path is None:
+        normalized_path = ROOT / "data/runtime" / out_dir.name / "normal.load/normalized.json"
+    if ledger_db is None:
+        ledger_db = ROOT / "data/sqlite_tests" / out_dir.name / "normal/runtime.sqlite3"
+    if not normalized_path.is_file() or not ledger_db.is_file():
+        raise DemoFailure("本轮标准化或 SQLite 材料缺失；不得回退到其他演示账务")
     manifest_path = evidence_input / "input_manifest.json"
     if not manifest_path.is_file():
         raise DemoFailure("--evidence-input 缺少 input_manifest.json：%s" % evidence_input)
@@ -316,7 +330,7 @@ def four_way(evidence_input, out_dir, log):
     version = manifest.get("input_version")
     contract = load(CONTRACT, "task046_input_contract_validator")
     code = step(log, "contract_validate_evidence_input", contract.run, evidence_input,
-                out_dir / "task043_input_check", LEDGER_DB)
+                out_dir / "task043_input_check", ledger_db)
     if code != 0:
         rejection = read(out_dir / "task043_input_check" / "rejection.json")
         raise DemoFailure("证据输入契约拒收：%s"
@@ -327,10 +341,10 @@ def four_way(evidence_input, out_dir, log):
     registry = read(out_dir / "task043_input_check" / "input_registry.json")
     matcher = load(MATCHER, "task046_voucher_match_v1")
     voucher = step(log, "account_voucher_match", matcher.build_report, evidence_input,
-                   LEDGER_NORMALIZED, out_dir / "task044_match")
+                   normalized_path, out_dir / "task044_match")
     reconciler = load(RECONCILER, "task046_bank_reconcile_v1")
     step(log, "account_reality_reconcile", reconciler.run, evidence_input,
-         LEDGER_NORMALIZED, out_dir / "task045_reconcile")
+         normalized_path, out_dir / "task045_reconcile")
     reality = read(out_dir / "task045_reconcile" / "bank_reconcile_report.json")
     vouchers = registry["counts"]["vouchers"]
     return {
@@ -619,6 +633,39 @@ def resolve_out_dir(raw, *, must_exist=False):
     return resolved
 
 
+def resolve_batch_dir(raw):
+    """选择合法接收的合成批次；不以传入目录替代运行层的真实核验。"""
+    candidate = Path(raw)
+    if not candidate.is_absolute():
+        candidate = ROOT / candidate
+    for component in (*reversed(candidate.parents), candidate):
+        try:
+            info = component.lstat()
+        except FileNotFoundError:
+            raise DemoFailure("--batch-dir 不存在：%s" % candidate)
+        if (stat.S_ISLNK(info.st_mode)
+                or getattr(info, "st_file_attributes", 0)
+                & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)):
+            raise DemoFailure("--batch-dir 原始路径链不得含重解析点")
+    resolved = candidate.resolve()
+    try:
+        resolved.relative_to((ROOT / "data/batches").resolve())
+    except ValueError:
+        raise DemoFailure("--batch-dir 必须位于 data/batches 之下")
+    manifest_path = resolved / "batch_manifest.json"
+    if not manifest_path.is_file() or not (resolved / "source/input.xlsx").is_file():
+        raise DemoFailure("--batch-dir 必须是已接收批次，缺少清单或原始快照")
+    manifest = read(manifest_path)
+    if (manifest.get("mode") != "DEVELOPMENT_ONLY"
+            or manifest.get("batch_status") != "DEV_GATE1_PACKET_READY"
+            or manifest.get("receive_exit_code") != 0):
+        raise DemoFailure("--batch-dir 只接受已通过接收核验的开发态合成批次")
+    scope = manifest.get("expected_scope") or {}
+    if not scope.get("synthetic_declaration"):
+        raise DemoFailure("--batch-dir 未登记合成数据声明")
+    return resolved
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="TASK-046 四相符演示（账-证-实一条命令）/ 只读扩展点")
     parser.add_argument("--out-dir")
@@ -626,6 +673,8 @@ def main(argv=None):
     parser.add_argument("--inspect-out", dest="inspect_out")
     parser.add_argument("--evidence-input", dest="evidence_input",
                         default=str(EVIDENCE_INPUT_DEFAULT))
+    parser.add_argument("--batch-dir", default=str(BATCH),
+                        help="经 receive_demo_batch.py 接收核验的合成批次；默认沿用既有样本")
     args = parser.parse_args(argv)
     if args.inspect_record:
         if args.out_dir:
@@ -643,7 +692,7 @@ def main(argv=None):
         raise SystemExit("--out-dir 必填（或使用 --inspect-record）")
     out_dir = resolve_out_dir(args.out_dir)
     try:
-        summary = run_demo(out_dir, args.evidence_input)
+        summary = run_demo(out_dir, args.evidence_input, batch_dir=args.batch_dir)
     except Exception:
         print(traceback.format_exc(), file=sys.stderr)
         print(json.dumps({"status": "FAIL", "out_dir": str(out_dir),

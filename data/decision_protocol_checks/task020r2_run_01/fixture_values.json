@@ -1,0 +1,846 @@
+{
+  "case": "TASK-020-R2 合法夹具与派生摘要（先构造合法对象、再算摘要）",
+  "rules": {
+    "canonical_json": "UTF-8 / ensure_ascii=False / sort_keys=True / separators=(',',':') / allow_nan=False",
+    "fingerprint": "sha256(canonical_json(body)).hexdigest()",
+    "materials_body": "materials 顶层删除 materials_fingerprint 后的其余内容（顺序原样）",
+    "files_order": "构造阶段即按 relative 的 UTF-8 字节序严格升序且唯一；核心不排序",
+    "note_constant": "内存校验通过；不表示已保存、已放行或已产生真实人类判断。"
+  },
+  "BASE1": {
+    "materials": {
+      "gate": "GATE1",
+      "batch_id": "FIXTURE-BATCH-A",
+      "run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "contract_binding": {
+        "contract_version": "V1",
+        "contract_file_sha256": "174a021b6a2111a8b0ced2bbd8c30cde230d44cb6995981eeec9d982f36940ad",
+        "contract_effective": true
+      },
+      "files": [
+        {
+          "relative": "receive/quality_report.json",
+          "file_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "byte_size": 2048
+        },
+        {
+          "relative": "receive/snapshot.xlsx",
+          "file_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "byte_size": 40960
+        }
+      ],
+      "quality": {
+        "status": "OK",
+        "structural_blockers": [],
+        "quality_blockers": [],
+        "verification_failures": []
+      },
+      "materials_fingerprint": "5f0299e17f46f90f2893884d52eb2c2dd6131b7fe6c33350ae9dc38af8e3f739"
+    },
+    "submission": {
+      "submission_version": "TASK-020-human-gate-decision-submission-1.1",
+      "event_id": "FIXTURE-EV-G1-0001",
+      "batch_id": "FIXTURE-BATCH-A",
+      "gate": "GATE1",
+      "request_binding": {
+        "request_id": "FIXTURE-REQ-G1-0001",
+        "materials_binding": "5f0299e17f46f90f2893884d52eb2c2dd6131b7fe6c33350ae9dc38af8e3f739"
+      },
+      "decision": "APPROVE",
+      "decision_source": "HUMAN_GATE_DECISION",
+      "actor": {
+        "actor_kind": "HUMAN_DECLARED",
+        "actor_id": "FIXTURE-HUMAN-01",
+        "declaration_note": "设计夹具：本地显式身份声明，非真实人员、非强认证"
+      },
+      "decided_at_raw": "2026-10-13T18:00:00+08:00",
+      "reason": "FIXTURE：结构核验通过，同意进入标准化（设计夹具，无审批效力）",
+      "prior_decision_binding": null
+    },
+    "expectations": {
+      "expected_batch_id": "FIXTURE-BATCH-A",
+      "expected_gate": "GATE1",
+      "expected_request_id": "FIXTURE-REQ-G1-0001",
+      "expected_materials_fingerprint": "5f0299e17f46f90f2893884d52eb2c2dd6131b7fe6c33350ae9dc38af8e3f739",
+      "expected_files": {
+        "receive/quality_report.json": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "receive/snapshot.xlsx": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_contract": {
+        "contract_version": "V1",
+        "contract_file_sha256": "174a021b6a2111a8b0ced2bbd8c30cde230d44cb6995981eeec9d982f36940ad"
+      },
+      "expected_run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "expected_prior_gate1": null
+    },
+    "prior_history": {
+      "declared_complete": true,
+      "declared_scope": "FIXTURE-SCOPE-2026-10-13",
+      "records": []
+    }
+  },
+  "record1": {
+    "record_version": "TASK-020-human-gate-decision-record-1.1",
+    "record_status": "HUMAN_GATE_DECISION_MEMORY_VALIDATED",
+    "gate": "GATE1",
+    "batch_id": "FIXTURE-BATCH-A",
+    "event_id": "FIXTURE-EV-G1-0001",
+    "decision": "APPROVE",
+    "decision_source": "HUMAN_GATE_DECISION",
+    "reason": "FIXTURE：结构核验通过，同意进入标准化（设计夹具，无审批效力）",
+    "decided_at_raw": "2026-10-13T18:00:00+08:00",
+    "decided_at_source": "HUMAN_PROVIDED_RAW",
+    "actor": {
+      "actor_kind": "HUMAN_DECLARED",
+      "actor_id": "FIXTURE-HUMAN-01",
+      "declaration_note": "设计夹具：本地显式身份声明，非真实人员、非强认证"
+    },
+    "binding": {
+      "request_id": "FIXTURE-REQ-G1-0001",
+      "materials_fingerprint": "5f0299e17f46f90f2893884d52eb2c2dd6131b7fe6c33350ae9dc38af8e3f739",
+      "materials_files": [
+        {
+          "relative": "receive/quality_report.json",
+          "file_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "byte_size": 2048
+        },
+        {
+          "relative": "receive/snapshot.xlsx",
+          "file_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "byte_size": 40960
+        }
+      ],
+      "contract_binding": {
+        "contract_version": "V1",
+        "contract_file_sha256": "174a021b6a2111a8b0ced2bbd8c30cde230d44cb6995981eeec9d982f36940ad",
+        "contract_effective": true
+      },
+      "run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      }
+    },
+    "prior_gate1": null,
+    "quality_summary": {
+      "status": "OK",
+      "structural_blockers_count": 0,
+      "quality_blockers_count": 0,
+      "verification_failures_count": 0
+    },
+    "execution_allowed": false,
+    "boundaries": {
+      "persisted": false,
+      "approved_for_execution": false,
+      "human_initial_judgment_saved": false,
+      "ai_enabled": false,
+      "identity_authentication": false,
+      "source_authenticity_proven": false
+    },
+    "note": "内存校验通过；不表示已保存、已放行或已产生真实人类判断。"
+  },
+  "wrapper1": {
+    "wrapper_version": "TASK-020-human-gate-decision-record-wrapper-1.1",
+    "record_fingerprint": "15bebb4834702ce970d54a1ce5b5545065480ece13b4b5c64de48c5c1a148c19",
+    "record": {
+      "record_version": "TASK-020-human-gate-decision-record-1.1",
+      "record_status": "HUMAN_GATE_DECISION_MEMORY_VALIDATED",
+      "gate": "GATE1",
+      "batch_id": "FIXTURE-BATCH-A",
+      "event_id": "FIXTURE-EV-G1-0001",
+      "decision": "APPROVE",
+      "decision_source": "HUMAN_GATE_DECISION",
+      "reason": "FIXTURE：结构核验通过，同意进入标准化（设计夹具，无审批效力）",
+      "decided_at_raw": "2026-10-13T18:00:00+08:00",
+      "decided_at_source": "HUMAN_PROVIDED_RAW",
+      "actor": {
+        "actor_kind": "HUMAN_DECLARED",
+        "actor_id": "FIXTURE-HUMAN-01",
+        "declaration_note": "设计夹具：本地显式身份声明，非真实人员、非强认证"
+      },
+      "binding": {
+        "request_id": "FIXTURE-REQ-G1-0001",
+        "materials_fingerprint": "5f0299e17f46f90f2893884d52eb2c2dd6131b7fe6c33350ae9dc38af8e3f739",
+        "materials_files": [
+          {
+            "relative": "receive/quality_report.json",
+            "file_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "byte_size": 2048
+          },
+          {
+            "relative": "receive/snapshot.xlsx",
+            "file_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "byte_size": 40960
+          }
+        ],
+        "contract_binding": {
+          "contract_version": "V1",
+          "contract_file_sha256": "174a021b6a2111a8b0ced2bbd8c30cde230d44cb6995981eeec9d982f36940ad",
+          "contract_effective": true
+        },
+        "run_binding": {
+          "code": {
+            "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          },
+          "rules": {
+            "version": "FIXTURE-RULES-1",
+            "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          },
+          "config": {
+            "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          "input": {
+            "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      },
+      "prior_gate1": null,
+      "quality_summary": {
+        "status": "OK",
+        "structural_blockers_count": 0,
+        "quality_blockers_count": 0,
+        "verification_failures_count": 0
+      },
+      "execution_allowed": false,
+      "boundaries": {
+        "persisted": false,
+        "approved_for_execution": false,
+        "human_initial_judgment_saved": false,
+        "ai_enabled": false,
+        "identity_authentication": false,
+        "source_authenticity_proven": false
+      },
+      "note": "内存校验通过；不表示已保存、已放行或已产生真实人类判断。"
+    }
+  },
+  "BASE2": {
+    "materials": {
+      "gate": "GATE2",
+      "batch_id": "FIXTURE-BATCH-A",
+      "run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "contract_binding": {
+        "contract_version": "V1",
+        "contract_file_sha256": "174a021b6a2111a8b0ced2bbd8c30cde230d44cb6995981eeec9d982f36940ad",
+        "contract_effective": true
+      },
+      "files": [
+        {
+          "relative": "load/load_report.json",
+          "file_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+          "byte_size": 8192
+        },
+        {
+          "relative": "normalized/normalized.json",
+          "file_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "byte_size": 65536
+        },
+        {
+          "relative": "sqlite/audit.sqlite3",
+          "file_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+          "byte_size": 131072
+        }
+      ],
+      "quality": {
+        "status": "OK",
+        "structural_blockers": [],
+        "quality_blockers": [],
+        "verification_failures": []
+      },
+      "materials_fingerprint": "ce95ec25578e026b61a269871575a049b432443786ec5280bcafa725e7bcc45e"
+    },
+    "submission": {
+      "submission_version": "TASK-020-human-gate-decision-submission-1.1",
+      "event_id": "FIXTURE-EV-G2-0001",
+      "batch_id": "FIXTURE-BATCH-A",
+      "gate": "GATE2",
+      "request_binding": {
+        "request_id": "FIXTURE-REQ-G2-0001",
+        "materials_binding": "ce95ec25578e026b61a269871575a049b432443786ec5280bcafa725e7bcc45e"
+      },
+      "decision": "APPROVE",
+      "decision_source": "HUMAN_GATE_DECISION",
+      "actor": {
+        "actor_kind": "HUMAN_DECLARED",
+        "actor_id": "FIXTURE-HUMAN-01",
+        "declaration_note": "设计夹具：本地显式身份声明，非真实人员、非强认证"
+      },
+      "decided_at_raw": "2026-10-13T19:00:00+08:00",
+      "reason": "FIXTURE：装载、质量与勾稽核验通过，同意进入规则筛查（设计夹具，无审批效力）",
+      "prior_decision_binding": {
+        "wrapper_version": "TASK-020-human-gate-decision-record-wrapper-1.1",
+        "record_fingerprint": "15bebb4834702ce970d54a1ce5b5545065480ece13b4b5c64de48c5c1a148c19",
+        "record": {
+          "record_version": "TASK-020-human-gate-decision-record-1.1",
+          "record_status": "HUMAN_GATE_DECISION_MEMORY_VALIDATED",
+          "gate": "GATE1",
+          "batch_id": "FIXTURE-BATCH-A",
+          "event_id": "FIXTURE-EV-G1-0001",
+          "decision": "APPROVE",
+          "decision_source": "HUMAN_GATE_DECISION",
+          "reason": "FIXTURE：结构核验通过，同意进入标准化（设计夹具，无审批效力）",
+          "decided_at_raw": "2026-10-13T18:00:00+08:00",
+          "decided_at_source": "HUMAN_PROVIDED_RAW",
+          "actor": {
+            "actor_kind": "HUMAN_DECLARED",
+            "actor_id": "FIXTURE-HUMAN-01",
+            "declaration_note": "设计夹具：本地显式身份声明，非真实人员、非强认证"
+          },
+          "binding": {
+            "request_id": "FIXTURE-REQ-G1-0001",
+            "materials_fingerprint": "5f0299e17f46f90f2893884d52eb2c2dd6131b7fe6c33350ae9dc38af8e3f739",
+            "materials_files": [
+              {
+                "relative": "receive/quality_report.json",
+                "file_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "byte_size": 2048
+              },
+              {
+                "relative": "receive/snapshot.xlsx",
+                "file_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "byte_size": 40960
+              }
+            ],
+            "contract_binding": {
+              "contract_version": "V1",
+              "contract_file_sha256": "174a021b6a2111a8b0ced2bbd8c30cde230d44cb6995981eeec9d982f36940ad",
+              "contract_effective": true
+            },
+            "run_binding": {
+              "code": {
+                "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+              },
+              "rules": {
+                "version": "FIXTURE-RULES-1",
+                "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+              },
+              "config": {
+                "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+              },
+              "input": {
+                "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+              }
+            }
+          },
+          "prior_gate1": null,
+          "quality_summary": {
+            "status": "OK",
+            "structural_blockers_count": 0,
+            "quality_blockers_count": 0,
+            "verification_failures_count": 0
+          },
+          "execution_allowed": false,
+          "boundaries": {
+            "persisted": false,
+            "approved_for_execution": false,
+            "human_initial_judgment_saved": false,
+            "ai_enabled": false,
+            "identity_authentication": false,
+            "source_authenticity_proven": false
+          },
+          "note": "内存校验通过；不表示已保存、已放行或已产生真实人类判断。"
+        }
+      }
+    },
+    "expectations": {
+      "expected_batch_id": "FIXTURE-BATCH-A",
+      "expected_gate": "GATE2",
+      "expected_request_id": "FIXTURE-REQ-G2-0001",
+      "expected_materials_fingerprint": "ce95ec25578e026b61a269871575a049b432443786ec5280bcafa725e7bcc45e",
+      "expected_files": {
+        "load/load_report.json": "4444444444444444444444444444444444444444444444444444444444444444",
+        "normalized/normalized.json": "2222222222222222222222222222222222222222222222222222222222222222",
+        "sqlite/audit.sqlite3": "3333333333333333333333333333333333333333333333333333333333333333"
+      },
+      "expected_contract": {
+        "contract_version": "V1",
+        "contract_file_sha256": "174a021b6a2111a8b0ced2bbd8c30cde230d44cb6995981eeec9d982f36940ad"
+      },
+      "expected_run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "expected_prior_gate1": {
+        "gate": "GATE1",
+        "batch_id": "FIXTURE-BATCH-A",
+        "event_id": "FIXTURE-EV-G1-0001",
+        "record_fingerprint": "15bebb4834702ce970d54a1ce5b5545065480ece13b4b5c64de48c5c1a148c19",
+        "run_binding": {
+          "code": {
+            "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          },
+          "rules": {
+            "version": "FIXTURE-RULES-1",
+            "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+          },
+          "config": {
+            "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          },
+          "input": {
+            "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        }
+      }
+    },
+    "prior_history": {
+      "declared_complete": true,
+      "declared_scope": "FIXTURE-SCOPE-2026-10-13",
+      "records": [
+        {
+          "wrapper_version": "TASK-020-human-gate-decision-record-wrapper-1.1",
+          "record_fingerprint": "15bebb4834702ce970d54a1ce5b5545065480ece13b4b5c64de48c5c1a148c19",
+          "record": {
+            "record_version": "TASK-020-human-gate-decision-record-1.1",
+            "record_status": "HUMAN_GATE_DECISION_MEMORY_VALIDATED",
+            "gate": "GATE1",
+            "batch_id": "FIXTURE-BATCH-A",
+            "event_id": "FIXTURE-EV-G1-0001",
+            "decision": "APPROVE",
+            "decision_source": "HUMAN_GATE_DECISION",
+            "reason": "FIXTURE：结构核验通过，同意进入标准化（设计夹具，无审批效力）",
+            "decided_at_raw": "2026-10-13T18:00:00+08:00",
+            "decided_at_source": "HUMAN_PROVIDED_RAW",
+            "actor": {
+              "actor_kind": "HUMAN_DECLARED",
+              "actor_id": "FIXTURE-HUMAN-01",
+              "declaration_note": "设计夹具：本地显式身份声明，非真实人员、非强认证"
+            },
+            "binding": {
+              "request_id": "FIXTURE-REQ-G1-0001",
+              "materials_fingerprint": "5f0299e17f46f90f2893884d52eb2c2dd6131b7fe6c33350ae9dc38af8e3f739",
+              "materials_files": [
+                {
+                  "relative": "receive/quality_report.json",
+                  "file_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "byte_size": 2048
+                },
+                {
+                  "relative": "receive/snapshot.xlsx",
+                  "file_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "byte_size": 40960
+                }
+              ],
+              "contract_binding": {
+                "contract_version": "V1",
+                "contract_file_sha256": "174a021b6a2111a8b0ced2bbd8c30cde230d44cb6995981eeec9d982f36940ad",
+                "contract_effective": true
+              },
+              "run_binding": {
+                "code": {
+                  "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                  "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                },
+                "rules": {
+                  "version": "FIXTURE-RULES-1",
+                  "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+                },
+                "config": {
+                  "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                },
+                "input": {
+                  "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+                }
+              }
+            },
+            "prior_gate1": null,
+            "quality_summary": {
+              "status": "OK",
+              "structural_blockers_count": 0,
+              "quality_blockers_count": 0,
+              "verification_failures_count": 0
+            },
+            "execution_allowed": false,
+            "boundaries": {
+              "persisted": false,
+              "approved_for_execution": false,
+              "human_initial_judgment_saved": false,
+              "ai_enabled": false,
+              "identity_authentication": false,
+              "source_authenticity_proven": false
+            },
+            "note": "内存校验通过；不表示已保存、已放行或已产生真实人类判断。"
+          }
+        }
+      ]
+    }
+  },
+  "variants": {
+    "C-08_batch_id_64hex_positive": {
+      "materials_fingerprint": "65e583582f5abc0838dcf0cd6fb040aa687bd1c61b5b1a90aaa91de26a449f45",
+      "files_order": [
+        "receive/quality_report.json",
+        "receive/snapshot.xlsx"
+      ],
+      "deliberately_stale": {},
+      "note": "三处同步为同一 64 位十六进制字符串；摘要按配方重算 → 成功"
+    },
+    "C-117_materials_batch_id_only": {
+      "materials_fingerprint": "8a6ee4e1004760c8ca147c7074d99af054a8539c19f1461c4198b98abaeaab60",
+      "files_order": [
+        "receive/quality_report.json",
+        "receive/snapshot.xlsx"
+      ],
+      "deliberately_stale": {
+        "submission.batch_id": "FIXTURE-BATCH-A",
+        "expectations.expected_batch_id": "FIXTURE-BATCH-A"
+      },
+      "note": "仅材料正文批次变更并同步三处摘要；批次不一致在第 5 步暴露"
+    },
+    "C-89_structural_blocker_approve": {
+      "materials_fingerprint": "d70fb4e5442d9f225592b45ccf3640b8a836e1d40c5634b6055ced70c7c7d7f0",
+      "files_order": [
+        "receive/quality_report.json",
+        "receive/snapshot.xlsx"
+      ],
+      "deliberately_stale": {},
+      "note": ""
+    },
+    "C-90_quality_blocker_approve": {
+      "materials_fingerprint": "10a234aff694d92dc0d8dc53d3ff5b332e6b0c215dce8da0d74f4b6ccc0b2d0b",
+      "files_order": [
+        "receive/quality_report.json",
+        "receive/snapshot.xlsx"
+      ],
+      "deliberately_stale": {},
+      "note": ""
+    },
+    "C-91_quality_blocker_hold": {
+      "materials_fingerprint": "10a234aff694d92dc0d8dc53d3ff5b332e6b0c215dce8da0d74f4b6ccc0b2d0b",
+      "files_order": [
+        "receive/quality_report.json",
+        "receive/snapshot.xlsx"
+      ],
+      "deliberately_stale": {},
+      "note": ""
+    },
+    "C-93_verification_failed": {
+      "materials_fingerprint": "f83d319095b60a0521b47896109e23db5300d8c10fdd6b48782d66626a9bb61d",
+      "files_order": [
+        "receive/quality_report.json",
+        "receive/snapshot.xlsx"
+      ],
+      "deliberately_stale": {},
+      "note": ""
+    },
+    "C-50_outer_fingerprint_tampered": {
+      "materials_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "files_order": [
+        "receive/quality_report.json",
+        "receive/snapshot.xlsx"
+      ],
+      "deliberately_stale": {
+        "materials_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "note": ""
+    },
+    "C-52_file_sha_changed_expectation_stale": {
+      "materials_fingerprint": "ced6a9b31cadd276826763e00fce6b2e1875afa59de6550eb1e7f931bbaafe62",
+      "files_order": [
+        "receive/quality_report.json",
+        "receive/snapshot.xlsx"
+      ],
+      "deliberately_stale": {
+        "expectations.expected_files[receive/snapshot.xlsx]": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "note": ""
+    },
+    "C-53_outer_synced_inner_inconsistent": {
+      "materials_fingerprint": "ced6a9b31cadd276826763e00fce6b2e1875afa59de6550eb1e7f931bbaafe62",
+      "files_order": [
+        "receive/quality_report.json",
+        "receive/snapshot.xlsx"
+      ],
+      "deliberately_stale": {
+        "expectations.expected_files[receive/snapshot.xlsx]": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "note": ""
+    },
+    "C-54_swap_object_and_file_digest": {
+      "materials_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "files_order": [
+        "receive/quality_report.json",
+        "receive/snapshot.xlsx"
+      ],
+      "deliberately_stale": {
+        "materials_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "note": ""
+    },
+    "C-57_files_missing_item": {
+      "materials_fingerprint": "86a39a3e732c533059ea37a199106bbe2a0902a0808ee2fa4393efc4793514d0",
+      "files_order": [
+        "receive/snapshot.xlsx"
+      ],
+      "deliberately_stale": {
+        "expectations.expected_files[receive/quality_report.json]": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "note": ""
+    },
+    "C-58_files_extra_item": {
+      "materials_fingerprint": "6331516b888a0039dc0efd63e7ce292ed1d21026ae2227d3f889842edec03cc2",
+      "files_order": [
+        "extra/x.json",
+        "receive/quality_report.json",
+        "receive/snapshot.xlsx"
+      ],
+      "deliberately_stale": {},
+      "note": ""
+    },
+    "C-112_prior_run_binding_code": {
+      "prior_record_fingerprint": "c64fbba003f9c2f82f6b640d1d9d1edfa808460062683e6cda730560e6c18657",
+      "prior_run_binding": {
+        "code": {
+          "file_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "current_run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "note": "前序记录与祖先摘要均已复算同步；当前材料/预期不变 → 第 11 步前序运行绑定拒绝"
+    },
+    "C-113_prior_run_binding_rules": {
+      "prior_record_fingerprint": "66ac12a5baa85356abc5c302849c9c197618f2fa6493a7610594099691426cbb",
+      "prior_run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "8888888888888888888888888888888888888888888888888888888888888888"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "current_run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "note": "前序记录与祖先摘要均已复算同步；当前材料/预期不变 → 第 11 步前序运行绑定拒绝"
+    },
+    "C-114_prior_run_binding_config": {
+      "prior_record_fingerprint": "35a9697cd20a5cbf45dbc710d5c5877a6195880f4fb9b59e497e3a66f9e2f4c5",
+      "prior_run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "current_run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "note": "前序记录与祖先摘要均已复算同步；当前材料/预期不变 → 第 11 步前序运行绑定拒绝"
+    },
+    "C-115_prior_run_binding_input": {
+      "prior_record_fingerprint": "9c5e799b6216b4836192f0b5663aeb3d83b347a3a963f3055dcf4ae438d690e8",
+      "prior_run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "current_run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "note": "前序记录与祖先摘要均已复算同步；当前材料/预期不变 → 第 11 步前序运行绑定拒绝"
+    },
+    "C-116_prior_run_binding_same_version": {
+      "prior_record_fingerprint": "15bebb4834702ce970d54a1ce5b5545065480ece13b4b5c64de48c5c1a148c19",
+      "prior_run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "current_run_binding": {
+        "code": {
+          "file_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "manifest_fingerprint": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        "rules": {
+          "version": "FIXTURE-RULES-1",
+          "manifest_fingerprint": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        "config": {
+          "file_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "input": {
+          "file_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      },
+      "note": "同版本对照：前序记录运行绑定与本次一致 → 成功（Gate1/Gate2 材料摘要不要求相等）"
+    }
+  },
+  "not_executed": [
+    "未实现或调用拟定 API",
+    "未生成真实提交/Gate 记录/批准文件",
+    "未导入宿主/控制器/上游/核心/旧自检，未运行业务链",
+    "未运行 R1 旧夹具或旧自检"
+  ]
+}

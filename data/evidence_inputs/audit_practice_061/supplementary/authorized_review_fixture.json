@@ -1,0 +1,20 @@
+{
+  "agent_drafted": true,
+  "fields": {
+    "assessment": "UNABLE_TO_DETERMINE",
+    "evidence_refs": [
+      "synthetic-review-fixture"
+    ],
+    "explanation": "本记录用于合成复核保存与恢复演示；现有资料不足以形成实务判断。",
+    "procedures_performed": [
+      "对本合成事项所列资料进行演示性核对，未实施真实审计程序"
+    ],
+    "reason": "合成场景仅验证程序记录功能，原件真实性和业务实质尚未核实。",
+    "reviewed_at_raw": "2026-10-16",
+    "reviewer_id": "1"
+  },
+  "real_procedure_performed": false,
+  "synthetic_only": true,
+  "user_authorization_quote": "我批准你先自拟一条，任务结束后告知我拟定的原文字段是什么用在哪里数据源放在哪里即可",
+  "version": "authorized-synthetic-review-fixture-1.0"
+}

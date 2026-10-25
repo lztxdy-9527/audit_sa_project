@@ -1,0 +1,3 @@
+# Preserve exact bytes: runtime contracts and synthetic manifests bind file SHA-256.
+# Do not normalize line endings when committing or checking out on another OS.
+* -text

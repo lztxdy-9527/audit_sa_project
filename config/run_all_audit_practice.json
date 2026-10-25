@@ -1,0 +1,12 @@
+{
+  "inputs": {
+    "batch_dir": "data/batches/task027r1_run_04/batch_normal",
+    "task043_input_root": "data/evidence_inputs/audit_practice_061/task043_input",
+    "gl_root": "data/evidence_inputs/audit_practice_061/gl",
+    "supplementary_root": "data/evidence_inputs/audit_practice_061/supplementary"
+  },
+  "output_root": "outputs",
+  "open_browser": true,
+  "review_notes": null,
+  "export_portable": true
+}
