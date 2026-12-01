@@ -44,7 +44,7 @@ GitHub下载使用者：可先解压打开 [`demo/audit-demo.zip`](../demo/audit
 - 正常勾稽：`outputs/task061_normal_20261025_193917_352694/index.html`；退出0，仍有R02待核查线索。
 - 含授权合成复核记录的同计算派生演示：`outputs/task061_review_final_20261025_193917/index.html`。登记1条不代表真实程序执行。
 - 可外发包：`outputs/task061_practice_20261025_193917_352694/portable_demo.zip`。先解压再打开index.html；只含合成演示，不是完整审计档案。
-- 双击根目录`一键审计实务.cmd`或`一键对账.cmd`会另建新运行；不要为看演示而重复建链。
+- 历史 TASK061 的固定样本启动器 `一键审计实务.cmd` 与 `一键对账.cmd` 现位于 [examples/launchers](../examples/launchers/README.md)，仍会另建固定样本运行；不要为看历史报告而重复建链。日常动态入口见本文开头。
 
 ## 证据入口
 
